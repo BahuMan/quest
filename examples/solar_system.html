@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebXR Solar System & Hohmann Transfer Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #03050a;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: rgba(10, 15, 28, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+        }
+        /* Custom styling for Three.js VRButton override */
+        #VRButton {
+            position: fixed !important;
+            bottom: 20px !important;
+            right: 20px !important;
+            left: auto !important;
+            width: auto !important;
+            padding: 12px 22px !important;
+            border-radius: 12px !important;
+            background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+            border: 1px solid rgba(125, 211, 252, 0.5) !important;
+            color: #ffffff !important;
+            font-family: 'Inter', sans-serif !important;
+            font-weight: 600 !important;
+            font-size: 13px !important;
+            letter-spacing: 0.05em !important;
+            box-shadow: 0 4px 20px rgba(2, 132, 199, 0.5) !important;
+            opacity: 0.95 !important;
+            transition: transform 0.2s, box-shadow 0.2s !important;
+            z-index: 50 !important;
+        }
+        #VRButton:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 26px rgba(56, 189, 248, 0.7) !important;
+        }
+        /* Custom scrollbar for quick-select list */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.4);
+            border-radius: 9999px;
+        }
+    </style>
+    <!-- Import Map for Three.js r160 and Addons -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body class="text-slate-100 antialiased">
+
+    <!-- WebGL / WebXR Container -->
+    <div id="scene-container" class="fixed inset-0 w-full h-full"></div>
+
+    <!-- Hover Tooltip (Desktop) -->
+    <div id="hover-tooltip" class="fixed pointer-events-none z-40 hidden transition-opacity duration-150">
+        <div class="glass-panel rounded-xl px-3.5 py-2.5 text-xs border-sky-400/40 shadow-xl min-w-[180px]">
+            <div class="flex items-center justify-between gap-3 mb-1">
+                <span id="tt-name" class="font-bold text-sm text-sky-300">Earth</span>
+                <span id="tt-type" class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 text-[10px] uppercase tracking-wider font-semibold">Planet</span>
+            </div>
+            <div class="space-y-0.5 text-slate-300 mono text-[11px]">
+                <div class="flex justify-between"><span>Orbit Radius:</span> <span id="tt-dist" class="text-white">1.00 AU</span></div>
+                <div class="flex justify-between"><span>Moons:</span> <span id="tt-moons" class="text-white">1</span></div>
+                <div id="tt-parent-row" class="flex justify-between hidden"><span>Parent:</span> <span id="tt-parent" class="text-amber-300">Jupiter</span></div>
+            </div>
+            <div class="mt-2 pt-1.5 border-t border-slate-700/70 text-[10px] text-emerald-300 font-medium flex items-center gap-1">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Click to initiate Hohmann Transfer
+            </div>
+        </div>
+    </div>
+
+    <!-- Top-Left Telemetry & Navigation HUD -->
+    <div class="fixed top-4 left-4 z-30 flex flex-col gap-3 max-w-xs sm:max-w-sm pointer-events-auto">
+        <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping"></div>
+                    <h1 class="text-sm sm:text-base font-bold tracking-wide text-white uppercase">Hohmann Nav-Computer</h1>
+                </div>
+                <span id="phase-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    Overview
+                </span>
+            </div>
+
+            <!-- Telemetry Grid -->
+            <div class="grid grid-cols-2 gap-2 text-xs mb-3 bg-slate-950/50 p-2.5 rounded-xl border border-slate-800/80">
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Current Anchor</div>
+                    <div id="hud-current" class="font-semibold text-sky-300 truncate">Solar System Overview</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Target Intercept</div>
+                    <div id="hud-target" class="font-semibold text-amber-300 truncate">None Selected</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Transfer Δv (Est.)</div>
+                    <div id="hud-deltav" class="mono text-slate-200">0.00 km/s</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Orbital Velocity</div>
+                    <div id="hud-velocity" class="mono text-slate-200">0.00 km/s</div>
+                </div>
+            </div>
+
+            <!-- Transfer Progress Bar -->
+            <div class="mb-3">
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span id="hud-maneuver-text" class="text-slate-300 font-medium">Point & click any planet or moon</span>
+                    <span id="hud-progress-pct" class="mono text-sky-300 font-semibold">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700/60">
+                    <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400 w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-overview" class="flex-1 py-2 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 active:scale-95 text-sky-200 border border-sky-400/40 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Solar Overview
+                </button>
+                <button id="btn-toggle-orbits" class="py-2 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-600/50 text-xs font-medium transition cursor-pointer" title="Toggle Orbit Paths">
+                    Orbits: ON
+                </button>
+                <button id="btn-toggle-labels" class="py-2 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-600/50 text-xs font-medium transition cursor-pointer" title="Toggle Floating Labels">
+                    Labels: ON
+                </button>
+            </div>
+        </div>
+
+        <!-- Time Warp Controls -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Time Warp</span>
+            <div class="flex items-center gap-1" id="time-warp-buttons">
+                <button data-speed="0" class="warp-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition cursor-pointer">Pause</button>
+                <button data-speed="1" class="warp-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow-sm shadow-sky-500/40 transition cursor-pointer">1x</button>
+                <button data-speed="5" class="warp-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition cursor-pointer">5x</button>
+                <button data-speed="20" class="warp-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition cursor-pointer">20x</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top-Right Quick Destination Selector Drawer -->
+    <div class="fixed top-4 right-4 z-30 pointer-events-auto hidden md:block">
+        <div class="glass-panel rounded-2xl p-3 w-56">
+            <div class="flex items-center justify-between mb-2 px-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Celestial Directory</span>
+                <button id="btn-collapse-dir" class="text-slate-400 hover:text-white text-xs cursor-pointer">Hide</button>
+            </div>
+            <div id="body-directory" class="max-h-[62vh] overflow-y-auto space-y-1 pr-1 text-xs">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom-Left Controls Hint -->
+    <div class="fixed bottom-4 left-4 z-20 pointer-events-none hidden sm:block">
+        <div class="glass-panel rounded-xl px-3.5 py-2 text-[11px] text-slate-300 flex items-center gap-4">
+            <span><strong class="text-sky-300">Left-Drag:</strong> Orbit Camera</span>
+            <span><strong class="text-sky-300">Scroll:</strong> Zoom</span>
+            <span><strong class="text-sky-300">Click Body:</strong> Hohmann Transfer</span>
+            <span><strong class="text-sky-300">WebXR:</strong> Point Laser & Pull Trigger</span>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+        import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+        // ============================================================================
+        // 1. SOLAR SYSTEM DATA (Exaggerated Radii & Compressed Orbital Distances)
+        // ============================================================================
+        // Scale Philosophy:
+        // - Radii are dramatically enlarged so planets and moons look majestic and easy to target.
+        // - Distances are compressed non-linearly so inner & outer planets fit in a cohesive diorama.
+        // - Mean orbital angular velocity follows compressed Keplerian scaling (omega ~ r^-1.15) for visual clarity.
+
+        const SOLAR_SYSTEM_DATA = [
+            {
+                id: 'sun',
+                name: 'Sun',
+                type: 'Star',
+                radius: 7.2,
+                distance: 0,
+                realAU: '0.00 AU',
+                tilt: 7.25,
+                rotationSpeed: 0.12,
+                orbitalSpeed: 0,
+                initialAngle: 0,
+                color: '#ffaa22',
+                textureType: 'sun',
+                moons: []
+            },
+            {
+                id: 'mercury',
+                name: 'Mercury',
+                type: 'Terrestrial Planet',
+                radius: 1.05,
+                distance: 15,
+                realAU: '0.39 AU',
+                tilt: 0.03,
+                rotationSpeed: 0.15,
+                orbitalSpeed: 0.36,
+                initialAngle: 0.8,
+                color: '#a8a29e',
+                textureType: 'cratered',
+                palette: ['#8c8680', '#57534e', '#d6d3d1'],
+                moons: []
+            },
+            {
+                id: 'venus',
+                name: 'Venus',
+                type: 'Terrestrial Planet',
+                radius: 1.65,
+                distance: 23,
+                realAU: '0.72 AU',
+                tilt: 177.3,
+                rotationSpeed: -0.08,
+                orbitalSpeed: 0.27,
+                initialAngle: 2.3,
+                color: '#eab308',
+                atmosphereColor: '#fde047',
+                textureType: 'cloudy',
+                palette: ['#facc15', '#ca8a04', '#fef08a'],
+                moons: []
+            },
+            {
+                id: 'earth',
+                name: 'Earth',
+                type: 'Terrestrial Planet',
+                radius: 1.85,
+                distance: 33,
+                realAU: '1.00 AU',
+                tilt: 23.44,
+                rotationSpeed: 0.65,
+                orbitalSpeed: 0.21,
+                initialAngle: 0.2,
+                color: '#3b82f6',
+                atmosphereColor: '#60a5fa',
+                textureType: 'earth',
+                palette: ['#1d4ed8', '#15803d', '#f8fafc'],
+                moons: [
+                    {
+                        id: 'moon',
+                        name: 'Moon',
+                        type: 'Natural Satellite',
+                        radius: 0.52,
+                        distance: 3.6,
+                        realAU: '384,400 km',
+                        tilt: 6.68,
+                        rotationSpeed: 0.3,
+                        orbitalSpeed: 1.4,
+                        initialAngle: 0.5,
+                        color: '#cbd5e1',
+                        textureType: 'cratered',
+                        palette: ['#94a3b8', '#475569', '#e2e8f0']
+                    }
+                ]
+            },
+            {
+                id: 'mars',
+                name: 'Mars',
+                type: 'Terrestrial Planet',
+                radius: 1.38,
+                distance: 44,
+                realAU: '1.52 AU',
+                tilt: 25.19,
+                rotationSpeed: 0.62,
+                orbitalSpeed: 0.165,
+                initialAngle: 4.1,
+                color: '#ef4444',
+                atmosphereColor: '#fb923c',
+                textureType: 'terrestrial',
+                palette: ['#dc2626', '#9a3412', '#fdba74'],
+                moons: [
+                    {
+                        id: 'phobos',
+                        name: 'Phobos',
+                        type: 'Moon (Mars I)',
+                        radius: 0.28,
+                        distance: 2.3,
+                        realAU: '9,376 km',
+                        tilt: 1.1,
+                        rotationSpeed: 0.8,
+                        orbitalSpeed: 2.3,
+                        initialAngle: 1.1,
+                        color: '#a8a29e',
+                        textureType: 'cratered',
+                        palette: ['#78716c', '#44403c', '#a8a29e']
+                    },
+                    {
+                        id: 'deimos',
+                        name: 'Deimos',
+                        type: 'Moon (Mars II)',
+                        radius: 0.24,
+                        distance: 3.1,
+                        realAU: '23,463 km',
+                        tilt: 1.8,
+                        rotationSpeed: 0.7,
+                        orbitalSpeed: 1.6,
+                        initialAngle: 3.8,
+                        color: '#d6d3d1',
+                        textureType: 'cratered',
+                        palette: ['#a8a29e', '#57534e', '#e7e5e4']
+                    }
+                ]
+            },
+            {
+                id: 'jupiter',
+                name: 'Jupiter',
+                type: 'Gas Giant',
+                radius: 4.4,
+                distance: 64,
+                realAU: '5.20 AU',
+                tilt: 3.13,
+                rotationSpeed: 1.15,
+                orbitalSpeed: 0.115,
+                initialAngle: 1.5,
+                color: '#f59e0b',
+                atmosphereColor: '#fcd34d',
+                textureType: 'banded_jupiter',
+                palette: ['#d97706', '#fef3c7', '#92400e', '#b45309'],
+                moons: [
+                    {
+                        id: 'io',
+                        name: 'Io',
+                        type: 'Galilean Moon',
+                        radius: 0.52,
+                        distance: 6.2,
+                        realAU: '421,700 km',
+                        tilt: 0.05,
+                        rotationSpeed: 0.8,
+                        orbitalSpeed: 2.1,
+                        initialAngle: 0.3,
+                        color: '#fde047',
+                        textureType: 'volcanic',
+                        palette: ['#eab308', '#fef08a', '#ea580c']
+                    },
+                    {
+                        id: 'europa',
+                        name: 'Europa',
+                        type: 'Galilean Moon',
+                        radius: 0.48,
+                        distance: 7.5,
+                        realAU: '670,900 km',
+                        tilt: 0.47,
+                        rotationSpeed: 0.7,
+                        orbitalSpeed: 1.65,
+                        initialAngle: 2.0,
+                        color: '#e0f2fe',
+                        textureType: 'icy_cracks',
+                        palette: ['#f8fafc', '#bae6fd', '#b45309']
+                    },
+                    {
+                        id: 'ganymede',
+                        name: 'Ganymede',
+                        type: 'Galilean Moon',
+                        radius: 0.68,
+                        distance: 9.0,
+                        realAU: '1,070,400 km',
+                        tilt: 0.2,
+                        rotationSpeed: 0.6,
+                        orbitalSpeed: 1.25,
+                        initialAngle: 4.2,
+                        color: '#94a3b8',
+                        textureType: 'cratered',
+                        palette: ['#64748b', '#334155', '#cbd5e1']
+                    },
+                    {
+                        id: 'callisto',
+                        name: 'Callisto',
+                        type: 'Galilean Moon',
+                        radius: 0.62,
+                        distance: 10.6,
+                        realAU: '1,882,700 km',
+                        tilt: 0.19,
+                        rotationSpeed: 0.5,
+                        orbitalSpeed: 0.95,
+                        initialAngle: 5.5,
+                        color: '#64748b',
+                        textureType: 'cratered',
+                        palette: ['#475569', '#1e293b', '#94a3b8']
+                    }
+                ]
+            },
+            {
+                id: 'saturn',
+                name: 'Saturn',
+                type: 'Gas Giant',
+                radius: 3.7,
+                distance: 90,
+                realAU: '9.58 AU',
+                tilt: 26.73,
+                rotationSpeed: 1.05,
+                orbitalSpeed: 0.088,
+                initialAngle: 3.4,
+                color: '#fcd34d',
+                atmosphereColor: '#fef08a',
+                textureType: 'banded_saturn',
+                palette: ['#eab308', '#fef9c3', '#ca8a04', '#a16207'],
+                rings: {
+                    innerRadius: 4.6,
+                    outerRadius: 8.6,
+                    colors: ['#fde68a', '#d97706', '#fef3c7', '#78350f'],
+                    opacity: 0.88
+                },
+                moons: [
+                    {
+                        id: 'enceladus',
+                        name: 'Enceladus',
+                        type: 'Icy Moon',
+                        radius: 0.36,
+                        distance: 9.6,
+                        realAU: '237,948 km',
+                        tilt: 0.02,
+                        rotationSpeed: 0.9,
+                        orbitalSpeed: 1.75,
+                        initialAngle: 1.2,
+                        color: '#ffffff',
+                        textureType: 'icy_cracks',
+                        palette: ['#ffffff', '#e0f2fe', '#38bdf8']
+                    },
+                    {
+                        id: 'titan',
+                        name: 'Titan',
+                        type: 'Major Moon',
+                        radius: 0.72,
+                        distance: 11.4,
+                        realAU: '1,221,870 km',
+                        tilt: 0.3,
+                        rotationSpeed: 0.5,
+                        orbitalSpeed: 1.15,
+                        initialAngle: 4.6,
+                        color: '#f59e0b',
+                        atmosphereColor: '#fbbf24',
+                        textureType: 'cloudy',
+                        palette: ['#d97706', '#f59e0b', '#fcd34d']
+                    }
+                ]
+            },
+            {
+                id: 'uranus',
+                name: 'Uranus',
+                type: 'Ice Giant',
+                radius: 2.55,
+                distance: 114,
+                realAU: '19.20 AU',
+                tilt: 97.77,
+                rotationSpeed: -0.85,
+                orbitalSpeed: 0.068,
+                initialAngle: 5.2,
+                color: '#22d3ee',
+                atmosphereColor: '#67e8f9',
+                textureType: 'ice_giant',
+                palette: ['#06b6d4', '#cffafe', '#0891b2'],
+                rings: {
+                    innerRadius: 3.3,
+                    outerRadius: 4.5,
+                    colors: ['#67e8f9', '#0e7490', '#a5f3fc'],
+                    opacity: 0.35
+                },
+                moons: [
+                    {
+                        id: 'titania',
+                        name: 'Titania',
+                        type: 'Major Moon',
+                        radius: 0.42,
+                        distance: 5.3,
+                        realAU: '435,910 km',
+                        tilt: 0.3,
+                        rotationSpeed: 0.6,
+                        orbitalSpeed: 1.35,
+                        initialAngle: 0.9,
+                        color: '#cbd5e1',
+                        textureType: 'cratered',
+                        palette: ['#94a3b8', '#475569', '#e2e8f0']
+                    },
+                    {
+                        id: 'oberon',
+                        name: 'Oberon',
+                        type: 'Major Moon',
+                        radius: 0.40,
+                        distance: 6.4,
+                        realAU: '583,520 km',
+                        tilt: 0.1,
+                        rotationSpeed: 0.5,
+                        orbitalSpeed: 1.05,
+                        initialAngle: 3.7,
+                        color: '#94a3b8',
+                        textureType: 'cratered',
+                        palette: ['#64748b', '#334155', '#cbd5e1']
+                    }
+                ]
+            },
+            {
+                id: 'neptune',
+                name: 'Neptune',
+                type: 'Ice Giant',
+                radius: 2.48,
+                distance: 136,
+                realAU: '30.05 AU',
+                tilt: 28.32,
+                rotationSpeed: 0.9,
+                orbitalSpeed: 0.054,
+                initialAngle: 2.7,
+                color: '#3b82f6',
+                atmosphereColor: '#60a5fa',
+                textureType: 'ice_giant_storms',
+                palette: ['#1d4ed8', '#3b82f6', '#93c5fd', '#1e3a8a'],
+                moons: [
+                    {
+                        id: 'triton',
+                        name: 'Triton',
+                        type: 'Retrograde Moon',
+                        radius: 0.54,
+                        distance: 4.8,
+                        realAU: '354,759 km',
+                        tilt: 156.8,
+                        rotationSpeed: -0.6,
+                        orbitalSpeed: -1.3,
+                        initialAngle: 2.1,
+                        color: '#fbcfe8',
+                        textureType: 'icy_cracks',
+                        palette: ['#f472b6', '#e2e8f0', '#94a3b8']
+                    }
+                ]
+            },
+            {
+                id: 'pluto',
+                name: 'Pluto',
+                type: 'Dwarf Planet',
+                radius: 0.95,
+                distance: 156,
+                realAU: '39.48 AU',
+                tilt: 122.5,
+                rotationSpeed: -0.35,
+                orbitalSpeed: 0.044,
+                initialAngle: 0.4,
+                color: '#d6d3d1',
+                textureType: 'pluto',
+                palette: ['#a8a29e', '#f5f5f4', '#78350f'],
+                moons: [
+                    {
+                        id: 'charon',
+                        name: 'Charon',
+                        type: 'Binary Moon',
+                        radius: 0.48,
+                        distance: 2.4,
+                        realAU: '19,591 km',
+                        tilt: 0.0,
+                        rotationSpeed: -0.35,
+                        orbitalSpeed: 1.15,
+                        initialAngle: 3.54,
+                        color: '#9ca3af',
+                        textureType: 'cratered',
+                        palette: ['#6b7280', '#374151', '#d1d5db']
+                    }
+                ]
+            }
+        ];
+
+        // ============================================================================
+        // 2. PROCEDURAL TEXTURE & SPRITE GENERATORS
+        // ============================================================================
+        function createProceduralPlanetTexture(body) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const pal = body.palette || ['#888888', '#444444', '#cccccc'];
+
+            // Base fill
+            ctx.fillStyle = pal[0];
+            ctx.fillRect(0, 0, w, h);
+
+            if (body.textureType === 'sun') {
+                const grad = ctx.createRadialGradient(w/2, h/2, 10, w/2, h/2, w/2);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.3, '#fef08a');
+                grad.addColorStop(0.7, '#f97316');
+                grad.addColorStop(1, '#ea580c');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+                // Solar granulation plasma cells
+                for (let i = 0; i < 650; i++) {
+                    const x = Math.random() * w;
+                    const y = Math.random() * h;
+                    const r = 2 + Math.random() * 14;
+                    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,220,0.18)' : 'rgba(220,38,38,0.14)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (body.textureType === 'banded_jupiter' || body.textureType === 'banded_saturn') {
+                // Horizontal atmospheric bands
+                const bandCount = body.textureType === 'banded_jupiter' ? 28 : 36;
+                for (let i = 0; i < bandCount; i++) {
+                    const y = (i / bandCount) * h;
+                    const bh = (h / bandCount) + 2;
+                    ctx.fillStyle = pal[i % pal.length];
+                    ctx.globalAlpha = 0.55 + Math.random() * 0.35;
+                    ctx.fillRect(0, y, w, bh);
+                }
+                ctx.globalAlpha = 1.0;
+                // Great Red Spot for Jupiter
+                if (body.id === 'jupiter') {
+                    ctx.fillStyle = '#b91c1c';
+                    ctx.beginPath();
+                    ctx.ellipse(w * 0.65, h * 0.62, 26, 14, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fef3c7';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            } else if (body.textureType === 'earth') {
+                // Deep ocean base
+                ctx.fillStyle = '#1e40af';
+                ctx.fillRect(0, 0, w, h);
+                // Continents
+                ctx.fillStyle = '#15803d';
+                for (let i = 0; i < 38; i++) {
+                    const x = Math.random() * w;
+                    const y = 30 + Math.random() * (h - 60);
+                    const rx = 12 + Math.random() * 36;
+                    const ry = 8 + Math.random() * 24;
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                // Polar Ice Caps
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(0, 0, w, 18);
+                ctx.fillRect(0, h - 18, w, 18);
+                // Swirl clouds
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+                for (let i = 0; i < 65; i++) {
+                    ctx.beginPath();
+                    ctx.ellipse(Math.random() * w, Math.random() * h, 18 + Math.random() * 40, 3 + Math.random() * 6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (body.textureType === 'ice_giant' || body.textureType === 'ice_giant_storms') {
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, pal[2]);
+                grad.addColorStop(0.5, pal[0]);
+                grad.addColorStop(1, pal[1]);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+                if (body.textureType === 'ice_giant_storms') {
+                    ctx.fillStyle = '#1e3a8a';
+                    ctx.beginPath();
+                    ctx.ellipse(w * 0.4, h * 0.58, 22, 12, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (body.textureType === 'icy_cracks') {
+                ctx.fillStyle = pal[0];
+                ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = pal[2];
+                ctx.lineWidth = 1.5;
+                for (let i = 0; i < 45; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(Math.random() * w, Math.random() * h);
+                    ctx.lineTo(Math.random() * w, Math.random() * h);
+                    ctx.stroke();
+                }
+            } else if (body.textureType === 'volcanic') {
+                ctx.fillStyle = pal[0];
+                ctx.fillRect(0, 0, w, h);
+                for (let i = 0; i < 70; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? pal[1] : pal[2];
+                    ctx.beginPath();
+                    ctx.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 12, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (body.textureType === 'pluto') {
+                ctx.fillStyle = pal[0];
+                ctx.fillRect(0, 0, w, h);
+                // Tombaugh Regio (Heart-shaped bright nitrogen glacier)
+                ctx.fillStyle = pal[1];
+                ctx.beginPath();
+                ctx.arc(w * 0.5, h * 0.55, 34, 0, Math.PI * 2);
+                ctx.arc(w * 0.57, h * 0.52, 28, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Cratered / Terrestrial / Cloudy default
+                for (let i = 0; i < 120; i++) {
+                    const x = Math.random() * w;
+                    const y = Math.random() * h;
+                    const r = 2 + Math.random() * 16;
+                    ctx.fillStyle = i % 3 === 0 ? pal[1] : pal[2];
+                    ctx.globalAlpha = 0.35;
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1.0;
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            return texture;
+        }
+
+        function createRingTexture(ringConfig) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            for (let x = 0; x < w; x++) {
+                const t = x / w;
+                // Cassini-style division gap around t = 0.62..0.67
+                if (t > 0.62 && t < 0.67) continue;
+                const colorIdx = Math.floor(t * ringConfig.colors.length * 4) % ringConfig.colors.length;
+                ctx.fillStyle = ringConfig.colors[colorIdx];
+                ctx.globalAlpha = (0.35 + 0.65 * Math.sin(t * Math.PI)) * (0.6 + 0.4 * Math.sin(x * 0.45));
+                ctx.fillRect(x, 0, 1, h);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createLabelSprite(text, isMoon = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+
+            ctx.font = isMoon ? '600 22px Inter, sans-serif' : '700 26px Inter, sans-serif';
+            const metrics = ctx.measureText(text);
+            const padX = 18;
+            const boxW = Math.min(244, metrics.width + padX * 2);
+            const boxH = isMoon ? 36 : 42;
+            const x = (256 - boxW) / 2;
+            const y = (64 - boxH) / 2;
+
+            // Pill background
+            ctx.fillStyle = isMoon ? 'rgba(15, 23, 42, 0.72)' : 'rgba(8, 18, 36, 0.82)';
+            ctx.beginPath();
+            ctx.roundRect(x, y, boxW, boxH, boxH / 2);
+            ctx.fill();
+
+            ctx.strokeStyle = isMoon ? 'rgba(148, 163, 184, 0.5)' : 'rgba(56, 189, 248, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = isMoon ? '#e2e8f0' : '#7dd3fc';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 128, 33);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            const mat = new THREE.SpriteMaterial({
+                map: tex,
+                transparent: true,
+                depthTest: false,
+                depthWrite: false
+            });
+            const sprite = new THREE.Sprite(mat);
+            const scale = isMoon ? 2.4 : 4.2;
+            sprite.scale.set(scale, scale * 0.25, 1);
+            return sprite;
+        }
+
+        function createSunGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
+            grad.addColorStop(0, 'rgba(255, 250, 210, 1)');
+            grad.addColorStop(0.25, 'rgba(253, 186, 116, 0.75)');
+            grad.addColorStop(0.55, 'rgba(249, 115, 22, 0.25)');
+            grad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 256);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        // ============================================================================
+        // 3. SCENE, CAMERA, RENDERER & WEBXR SETUP
+        // ============================================================================
+        const container = document.getElementById('scene-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#02040a');
+
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 2000);
+
+        // Player Rig: Holds the Camera and VR Controllers so the entire spacecraft/observer
+        // smoothly moves along Hohmann transfer orbits and tracks destination planets!
+        const playerRig = new THREE.Group();
+        playerRig.position.set(0, 68, 145);
+        scene.add(playerRig);
+        playerRig.add(camera);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.xr.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        // Add WebXR VRButton
+        const vrButton = VRButton.createButton(renderer);
+        document.body.appendChild(vrButton);
+
+        // Desktop OrbitControls (controls camera relative to playerRig or world)
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 2.0;
+        controls.maxDistance = 420;
+        // Initialize camera local offset inside playerRig
+        camera.position.set(0, 0, 0);
+        controls.target.set(0, -68, -145);
+
+        // ============================================================================
+        // 4. LIGHTING & STARFIELD
+        // ============================================================================
+        const ambientLight = new THREE.AmbientLight('#334155', 1.35);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.PointLight('#fffbeb', 4.5, 650, 0.35);
+        sunLight.position.set(0, 0, 0);
+        scene.add(sunLight);
+
+        // Deep Space Starfield
+        function buildStarfield() {
+            const starCount = 4500;
+            const positions = new Float32Array(starCount * 3);
+            const colors = new Float32Array(starCount * 3);
+            const starPalette = [
+                new THREE.Color('#ffffff'),
+                new THREE.Color('#bae6fd'),
+                new THREE.Color('#fef08a'),
+                new THREE.Color('#fbcfe8')
+            ];
+
+            for (let i = 0; i < starCount; i++) {
+                const r = 450 + Math.random() * 650;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = r * Math.cos(phi);
+                positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+                const c = starPalette[Math.floor(Math.random() * starPalette.length)];
+                const brightness = 0.45 + Math.random() * 0.55;
+                colors[i * 3] = c.r * brightness;
+                colors[i * 3 + 1] = c.g * brightness;
+                colors[i * 3 + 2] = c.b * brightness;
+            }
+
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            const mat = new THREE.PointsMaterial({
+                size: 1.4,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.9,
+                sizeAttenuation: true
+            });
+            scene.add(new THREE.Points(geom, mat));
+        }
+        buildStarfield();
+
+        // ============================================================================
+        // 5. BUILD CELESTIAL BODIES, RINGS, ORBITS & LABELS
+        // ============================================================================
+        const celestialRegistry = new Map(); // id -> body runtime object
+        const interactiveMeshes = [];        // meshes for raycasting
+        const orbitLines = [];
+        const labelSprites = [];
+
+        function createOrbitRing(radius, color = '#38bdf8', opacity = 0.24) {
+            const segments = 160;
+            const points = [];
+            for (let i = 0; i <= segments; i++) {
+                const angle = (i / segments) * Math.PI * 2;
+                points.push(new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius));
+            }
+            const geom = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: opacity
+            });
+            const line = new THREE.Line(geom, mat);
+            orbitLines.push(line);
+            return line;
+        }
+
+        function buildSolarSystem() {
+            const directoryEl = document.getElementById('body-directory');
+
+            SOLAR_SYSTEM_DATA.forEach((pData) => {
+                // Orbit pivot around Sun
+                const orbitGroup = new THREE.Group();
+                scene.add(orbitGroup);
+
+                // Orbit path line
+                if (pData.distance > 0) {
+                    const orbitLine = createOrbitRing(pData.distance, pData.color, 0.26);
+                    scene.add(orbitLine);
+                }
+
+                // Body container (positioned at orbital distance)
+                const bodyContainer = new THREE.Group();
+                bodyContainer.position.set(Math.cos(pData.initialAngle) * pData.distance, 0, Math.sin(pData.initialAngle) * pData.distance);
+                scene.add(bodyContainer);
+
+                // Axial tilt group
+                const tiltGroup = new THREE.Group();
+                tiltGroup.rotation.z = THREE.MathUtils.degToRad(pData.tilt || 0);
+                bodyContainer.add(tiltGroup);
+
+                // Sphere Mesh
+                const geom = new THREE.SphereGeometry(pData.radius, 48, 36);
+                const tex = createProceduralPlanetTexture(pData);
+                const mat = pData.id === 'sun'
+                    ? new THREE.MeshBasicMaterial({ map: tex })
+                    : new THREE.MeshStandardMaterial({
+                        map: tex,
+                        roughness: 0.72,
+                        metalness: 0.08
+                    });
+
+                const mesh = new THREE.Mesh(geom, mat);
+                tiltGroup.add(mesh);
+
+                // Sun Corona Glow
+                if (pData.id === 'sun') {
+                    const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                        map: createSunGlowTexture(),
+                        transparent: true,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
+                    }));
+                    glowSprite.scale.set(pData.radius * 4.2, pData.radius * 4.2, 1);
+                    bodyContainer.add(glowSprite);
+                }
+
+                // Subtle Atmospheric Rim Glow
+                if (pData.atmosphereColor) {
+                    const atmoGeom = new THREE.SphereGeometry(pData.radius * 1.07, 36, 24);
+                    const atmoMat = new THREE.MeshBasicMaterial({
+                        color: pData.atmosphereColor,
+                        transparent: true,
+                        opacity: 0.16,
+                        side: THREE.BackSide
+                    });
+                    tiltGroup.add(new THREE.Mesh(atmoGeom, atmoMat));
+                }
+
+                // Planetary Rings (Saturn, Uranus)
+                if (pData.rings) {
+                    const rGeom = new THREE.RingGeometry(pData.rings.innerRadius, pData.rings.outerRadius, 96);
+                    // Adjust UVs so radial texture maps cleanly from inner to outer radius
+                    const pos = rGeom.attributes.position;
+                    const uv = rGeom.attributes.uv;
+                    const v3 = new THREE.Vector3();
+                    for (let i = 0; i < pos.count; i++) {
+                        v3.fromBufferAttribute(pos, i);
+                        const len = v3.length();
+                        const u = (len - pData.rings.innerRadius) / (pData.rings.outerRadius - pData.rings.innerRadius);
+                        uv.setXY(i, u, 0.5);
+                    }
+                    const rMat = new THREE.MeshStandardMaterial({
+                        map: createRingTexture(pData.rings),
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: pData.rings.opacity,
+                        roughness: 0.6
+                    });
+                    const ringMesh = new THREE.Mesh(rGeom, rMat);
+                    ringMesh.rotation.x = Math.PI / 2;
+                    tiltGroup.add(ringMesh);
+                }
+
+                // Floating Label
+                const label = createLabelSprite(pData.name, false);
+                label.position.set(0, pData.radius + 1.5, 0);
+                bodyContainer.add(label);
+                labelSprites.push(label);
+
+                // Register planet
+                const runtimeBody = {
+                    ...pData,
+                    isMoon: false,
+                    parentBody: null,
+                    angle: pData.initialAngle,
+                    container: bodyContainer,
+                    mesh: mesh,
+                    label: label
+                };
+                mesh.userData.bodyId = pData.id;
+                interactiveMeshes.push(mesh);
+                celestialRegistry.set(pData.id, runtimeBody);
+
+                // Add to Directory UI
+                addDirectoryItem(directoryEl, runtimeBody, false);
+
+                // Build Moons for this Planet
+                (pData.moons || []).forEach((mData) => {
+                    const moonOrbitLine = createOrbitRing(mData.distance, '#94a3b8', 0.22);
+                    bodyContainer.add(moonOrbitLine);
+
+                    const moonContainer = new THREE.Group();
+                    moonContainer.position.set(
+                        Math.cos(mData.initialAngle) * mData.distance,
+                        0,
+                        Math.sin(mData.initialAngle) * mData.distance
+                    );
+                    bodyContainer.add(moonContainer);
+
+                    const mGeom = new THREE.SphereGeometry(mData.radius, 32, 24);
+                    const mTex = createProceduralPlanetTexture(mData);
+                    const mMat = new THREE.MeshStandardMaterial({
+                        map: mTex,
+                        roughness: 0.8,
+                        metalness: 0.05
+                    });
+                    const mMesh = new THREE.Mesh(mGeom, mMat);
+                    moonContainer.add(mMesh);
+
+                    const mLabel = createLabelSprite(mData.name, true);
+                    mLabel.position.set(0, mData.radius + 0.75, 0);
+                    moonContainer.add(mLabel);
+                    labelSprites.push(mLabel);
+
+                    const runtimeMoon = {
+                        ...mData,
+                        isMoon: true,
+                        parentBody: runtimeBody,
+                        angle: mData.initialAngle,
+                        container: moonContainer,
+                        mesh: mMesh,
+                        label: mLabel
+                    };
+                    mMesh.userData.bodyId = mData.id;
+                    interactiveMeshes.push(mMesh);
+                    celestialRegistry.set(mData.id, runtimeMoon);
+
+                    addDirectoryItem(directoryEl, runtimeMoon, true);
+                });
+            });
+        }
+
+        function addDirectoryItem(container, body, isMoon) {
+            const btn = document.createElement('button');
+            btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition cursor-pointer ${
+                isMoon
+                    ? 'pl-6 text-slate-300 hover:bg-slate-800/80 hover:text-sky-200'
+                    : 'font-semibold text-white bg-slate-900/50 hover:bg-sky-500/25 border border-slate-800/80'
+            }`;
+            btn.innerHTML = `
+                <span class="flex items-center gap-2 truncate">
+                    <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${body.color}"></span>
+                    <span class="truncate">${body.name}</span>
+                </span>
+                <span class="text-[10px] text-slate-400 mono">${isMoon ? 'Moon' : body.realAU}</span>
+            `;
+            btn.addEventListener('click', () => initiateHohmannTransfer(body.id));
+            container.appendChild(btn);
+        }
+
+        buildSolarSystem();
+
+        // ============================================================================
+        // 6. HOHMANN TRANSFER ORBIT ENGINE (Keplerian Mechanics & Visual Trajectory)
+        // ============================================================================
+        // Navigation State Machine:
+        // - 'OVERVIEW': Elevated overview of the entire solar system
+        // - 'TRANSFERRING': Executing a two-impulse elliptical Hohmann transfer trajectory
+        // - 'ORBITING': Station-keeping in a comfortable vantage orbit around the target body
+
+        const navState = {
+            mode: 'OVERVIEW',
+            currentBodyId: null,
+            targetBodyId: null,
+            progress: 0,           // Eccentric anomaly progress [0..1] along transfer half-ellipse
+            duration: 5.5,         // Simulation seconds for transfer
+            elapsed: 0,
+            // Geometric parameters of the Hohmann transfer ellipse in XZ plane
+            r1: 0,                 // Departure radius from central attractor (Sun or parent planet)
+            r2: 0,                 // Arrival radius from central attractor
+            theta1: 0,             // Departure phase angle
+            theta2: 0,             // Predicted arrival phase angle (theta1 + PI * direction)
+            direction: 1,          // +1 prograde counter-clockwise, -1 retrograde
+            centralAtriumBodyId: null, // null = Sun-centered, or planetId if transferring between moons of same planet
+            startWorldPos: new THREE.Vector3(),
+            startRigOffset: new THREE.Vector3(),
+            targetVantageOffset: new THREE.Vector3(),
+            deltaV: 0,
+            transferLine: null,
+            arrivalMarker: null
+        };
+
+        // Visual Hohmann Transfer Arc & Target Intercept Beacon
+        function clearTransferVisuals() {
+            if (navState.transferLine) {
+                scene.remove(navState.transferLine);
+                navState.transferLine.geometry.dispose();
+                navState.transferLine.material.dispose();
+                navState.transferLine = null;
+            }
+            if (navState.arrivalMarker) {
+                scene.remove(navState.arrivalMarker);
+                navState.arrivalMarker.geometry.dispose();
+                navState.arrivalMarker.material.dispose();
+                navState.arrivalMarker = null;
+            }
+        }
+
+        function computeVantageOffset(body) {
+            const dist = Math.max(3.4, body.radius * 3.1 + (body.rings ? 3.5 : 0));
+            return new THREE.Vector3(dist * 0.72, dist * 0.42, dist * 0.72);
+        }
+
+        function initiateHohmannTransfer(targetId) {
+            const targetBody = celestialRegistry.get(targetId);
+            if (!targetBody) return;
+
+            clearTransferVisuals();
+
+            // Determine current player world position
+            const playerWorldPos = new THREE.Vector3();
+            playerRig.getWorldPosition(playerWorldPos);
+
+            // Check if both current body and target body are moons of the SAME planet
+            const currentBody = navState.currentBodyId ? celestialRegistry.get(navState.currentBodyId) : null;
+            const sameParentPlanet = (
+                currentBody &&
+                targetBody.isMoon &&
+                ((currentBody.isMoon && currentBody.parentBody.id === targetBody.parentBody.id) ||
+                 (!currentBody.isMoon && currentBody.id === targetBody.parentBody.id))
+            );
+
+            let centerWorldPos = new THREE.Vector3(0, 0, 0);
+            let localCenterBodyId = null;
+
+            if (sameParentPlanet) {
+                localCenterBodyId = targetBody.parentBody.id;
+                targetBody.parentBody.container.getWorldPosition(centerWorldPos);
+            }
+
+            // Compute departure radial distance r1 and angle theta1 relative to centerWorldPos
+            const relStart = playerWorldPos.clone().sub(centerWorldPos);
+            let r1 = Math.hypot(relStart.x, relStart.z);
+            if (r1 < 1.5) r1 = 8.0; // Avoid singularity if departing from Sun center
+            const theta1 = Math.atan2(relStart.z, relStart.x);
+
+            // Compute target orbital radius r2 relative to centerWorldPos
+            let r2;
+            if (localCenterBodyId) {
+                r2 = targetBody.distance;
+            } else if (targetBody.isMoon) {
+                // Interplanetary transfer to a moon: target's parent heliocentric radius + moon offset
+                r2 = targetBody.parentBody.distance + targetBody.distance * 0.35;
+            } else if (targetBody.id === 'sun') {
+                r2 = 12.5; // Safe solar parking orbit
+            } else {
+                r2 = targetBody.distance;
+            }
+
+            // Classical Hohmann transfer sweeps 180 degrees (PI radians) from periapsis to apoapsis (or vice versa)
+            const direction = 1;
+            const theta2 = theta1 + Math.PI * direction;
+
+            // Compute semi-major axis a = (r1 + r2) / 2 and eccentricity e = |r2 - r1| / (r1 + r2)
+            const a = (r1 + r2) / 2;
+            const e = Math.abs(r2 - r1) / (r1 + r2);
+
+            // Compute idealized Vis-Viva Delta-V (scaled to realistic km/s display units)
+            const mu = localCenterBodyId ? 180 : 2850;
+            const v1 = Math.sqrt(mu / r1);
+            const vTransfer1 = Math.sqrt(mu * (2 / r1 - 1 / a));
+            const v2 = Math.sqrt(mu / r2);
+            const vTransfer2 = Math.sqrt(mu * (2 / r2 - 1 / a));
+            const totalDeltaV = Math.abs(vTransfer1 - v1) + Math.abs(v2 - vTransfer2);
+
+            // Transfer duration scales with semi-major axis a^(1.1) for smooth cinematic pacing
+            const duration = THREE.MathUtils.clamp(2.8 + Math.pow(a, 0.62) * 0.35, 3.0, 9.5);
+
+            // Configure Navigation State
+            navState.mode = 'TRANSFERRING';
+            navState.targetBodyId = targetId;
+            navState.centralAtriumBodyId = localCenterBodyId;
+            navState.r1 = r1;
+            navState.r2 = r2;
+            navState.theta1 = theta1;
+            navState.theta2 = theta2;
+            navState.direction = direction;
+            navState.progress = 0;
+            navState.elapsed = 0;
+            navState.duration = duration;
+            navState.startWorldPos.copy(playerWorldPos);
+            navState.targetVantageOffset.copy(computeVantageOffset(targetBody));
+            navState.deltaV = totalDeltaV;
+
+            // Build the 3D Glowing Hohmann Transfer Ellipse Arc
+            buildTransferTrajectoryArc(centerWorldPos, r1, r2, theta1, direction, relStart.y);
+
+            // Update HUD
+            updateHUD();
+        }
+
+        function evaluateHohmannPosition(u, centerPos, r1, r2, theta1, direction, startY, endY) {
+            // u in [0, 1] maps to true anomaly sweep nu in [0, PI]
+            // Using Kepler's equation approximation so spacecraft moves faster near periapsis (smaller r)
+            // and slower near apoapsis (larger r)
+            const ecc = Math.abs(r2 - r1) / (r1 + r2);
+            const sign = r2 >= r1 ? 1 : -1;
+            // Mean anomaly M = u * PI -> approximate eccentric anomaly E -> true anomaly nu
+            const M = u * Math.PI;
+            const E = M + sign * ecc * Math.sin(M) * 0.85;
+            const nu = E; // Sweeps smoothly from 0 to PI
+
+            // Polar equation of ellipse: r(nu) = a(1 - e^2) / (1 + sign * e * cos(nu))
+            const a = (r1 + r2) / 2;
+            const p = a * (1 - ecc * ecc);
+            const r = p / (1 + sign * ecc * Math.cos(nu));
+
+            const angle = theta1 + nu * direction;
+            const x = centerPos.x + Math.cos(angle) * r;
+            const z = centerPos.z + Math.sin(angle) * r;
+            const y = THREE.MathUtils.lerp(startY, endY, 0.5 - 0.5 * Math.cos(u * Math.PI));
+
+            return new THREE.Vector3(x, y, z);
+        }
+
+        function buildTransferTrajectoryArc(centerPos, r1, r2, theta1, direction, startY) {
+            const segments = 96;
+            const points = [];
+            for (let i = 0; i <= segments; i++) {
+                const u = i / segments;
+                points.push(evaluateHohmannPosition(u, centerPos, r1, r2, theta1, direction, startY, 2.0));
+            }
+            const geom = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineDashedMaterial({
+                color: '#38bdf8',
+                dashSize: 1.4,
+                gapSize: 0.7,
+                transparent: true,
+                opacity: 0.92
+            });
+            const line = new THREE.Line(geom, mat);
+            line.computeLineDistances();
+            scene.add(line);
+            navState.transferLine = line;
+
+            // Arrival Intercept Beacon Ring
+            const endPt = points[points.length - 1];
+            const ringGeom = new THREE.RingGeometry(0.9, 1.45, 32);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: '#10b981',
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+            const marker = new THREE.Mesh(ringGeom, ringMat);
+            marker.rotation.x = Math.PI / 2;
+            marker.position.copy(endPt);
+            scene.add(marker);
+            navState.arrivalMarker = marker;
+        }
+
+        function resetToSolarOverview() {
+            clearTransferVisuals();
+            navState.mode = 'OVERVIEW';
+            navState.currentBodyId = null;
+            navState.targetBodyId = null;
+            navState.progress = 0;
+            navState.deltaV = 0;
+
+            playerRig.position.set(0, 72, 152);
+            if (!renderer.xr.isPresenting) {
+                camera.position.set(0, 0, 0);
+                controls.target.set(0, 0, 0);
+            }
+            updateHUD();
+        }
+
+        document.getElementById('btn-overview').addEventListener('click', resetToSolarOverview);
+
+        // ============================================================================
+        // 7. WEBXR CONTROLLERS, LASER POINTERS & DESKTOP RAYCASTING
+        // ============================================================================
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2(-99, -99);
+        let hoveredBodyId = null;
+
+        // Hover Selection Reticle Ring in 3D Space
+        const reticleGeom = new THREE.RingGeometry(1.08, 1.24, 48);
+        const reticleMat = new THREE.MeshBasicMaterial({
+            color: '#38bdf8',
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.9
+        });
+        const hoverReticle = new THREE.Mesh(reticleGeom, reticleMat);
+        hoverReticle.visible = false;
+        scene.add(hoverReticle);
+
+        // Desktop Mouse Events
+        const tooltipEl = document.getElementById('hover-tooltip');
+        let pointerDownPos = { x: 0, y: 0 };
+
+        window.addEventListener('pointermove', (e) => {
+            if (renderer.xr.isPresenting) return;
+            pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            tooltipEl.style.left = `${Math.min(window.innerWidth - 210, e.clientX + 16)}px`;
+            tooltipEl.style.top = `${Math.min(window.innerHeight - 130, e.clientY + 16)}px`;
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (renderer.xr.isPresenting) return;
+            // Ignore orbit-drag releases; trigger transfer only on clean clicks
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist < 6 && hoveredBodyId) {
+                initiateHohmannTransfer(hoveredBodyId);
+            }
+        });
+
+        // WebXR Tracked Controllers (0 = Left, 1 = Right)
+        const controllerModelFactory = new XRControllerModelFactory();
+        const vrControllers = [];
+        const tempMatrix = new THREE.Matrix4();
+
+        function setupVRControllers() {
+            for (let i = 0; i < 2; i++) {
+                const controller = renderer.xr.getController(i);
+                playerRig.add(controller);
+
+                // Laser Pointer Beam
+                const laserGeom = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, 0, -180)
+                ]);
+                const laserMat = new THREE.LineBasicMaterial({
+                    color: '#38bdf8',
+                    transparent: true,
+                    opacity: 0.75
+                });
+                const laserLine = new THREE.Line(laserGeom, laserMat);
+                laserLine.name = 'laser';
+                controller.add(laserLine);
+
+                // Controller Grip Model
+                const grip = renderer.xr.getControllerGrip(i);
+                grip.add(controllerModelFactory.createControllerModel(grip));
+                playerRig.add(grip);
+
+                // Trigger Select Event -> Launch Hohmann Transfer to pointed body
+                controller.addEventListener('selectstart', () => {
+                    const hitId = raycastFromController(controller);
+                    if (hitId) {
+                        initiateHohmannTransfer(hitId);
+                    }
+                });
+
+                // Squeeze / Grip Button -> Reset to Solar Overview
+                controller.addEventListener('squeezestart', () => {
+                    resetToSolarOverview();
+                });
+
+                vrControllers.push(controller);
+            }
+        }
+        setupVRControllers();
+
+        function raycastFromController(controller) {
+            tempMatrix.identity().extractRotation(controller.matrixWorld);
+            raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+            raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+            const hits = raycaster.intersectObjects(interactiveMeshes, false);
+            return hits.length > 0 ? hits[0].object.userData.bodyId : null;
+        }
+
+        // ============================================================================
+        // 8. DIEGETIC SPATIAL VR HUD PANEL (Visible inside WebXR Headset!)
+        // ============================================================================
+        const vrHudCanvas = document.createElement('canvas');
+        vrHudCanvas.width = 512;
+        vrHudCanvas.height = 220;
+        const vrHudCtx = vrHudCanvas.getContext('2d');
+        const vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
+        vrHudTex.colorSpace = THREE.SRGBColorSpace;
+
+        const vrHudMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.62, 0.27),
+            new THREE.MeshBasicMaterial({ map: vrHudTex, transparent: true, depthTest: false })
+        );
+        // Attach to Left VR Controller wrist or floating lower-left cockpit space
+        vrHudMesh.position.set(0, 0.14, -0.05);
+        vrHudMesh.rotation.x = -0.45;
+        vrHudMesh.visible = false;
+        vrControllers[0].add(vrHudMesh);
+
+        function renderVRHudCanvas() {
+            const ctx = vrHudCtx;
+            ctx.clearRect(0, 0, 512, 220);
+
+            ctx.fillStyle = 'rgba(8, 15, 30, 0.88)';
+            ctx.beginPath();
+            ctx.roundRect(8, 8, 496, 204, 24);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 20px Inter, sans-serif';
+            ctx.fillText('HOHMANN NAV-COMPUTER [XR]', 28, 42);
+
+            const curName = navState.currentBodyId ? celestialRegistry.get(navState.currentBodyId).name : 'Solar Overview';
+            const tgtName = navState.targetBodyId ? celestialRegistry.get(navState.targetBodyId).name : (hoveredBodyId ? celestialRegistry.get(hoveredBodyId).name : 'Point & Trigger');
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '16px Inter, sans-serif';
+            ctx.fillText(`LOC: ${curName}`, 28, 76);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText(`TGT: ${tgtName}`, 28, 104);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '16px monospace';
+            ctx.fillText(`MODE: ${navState.mode}   Δv: ${navState.deltaV.toFixed(2)} km/s`, 28, 136);
+
+            // Progress bar
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(28, 156, 456, 18, 9);
+            ctx.fill();
+
+            if (navState.progress > 0) {
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath();
+                ctx.roundRect(28, 156, Math.max(18, 456 * navState.progress), 18, 9);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '13px Inter, sans-serif';
+            ctx.fillText('Trigger: Hohmann Transfer   |   Grip: Solar Overview', 28, 196);
+
+            vrHudTex.needsUpdate = true;
+        }
+
+        // ============================================================================
+        // 9. UI CONTROLS & HUD SYNCHRONIZATION
+        // ============================================================================
+        let timeWarp = 1;
+        let showOrbits = true;
+        let showLabels = true;
+
+        document.querySelectorAll('.warp-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                timeWarp = parseFloat(btn.dataset.speed);
+                document.querySelectorAll('.warp-btn').forEach((b) => {
+                    b.className = 'warp-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition cursor-pointer';
+                });
+                btn.className = 'warp-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow-sm shadow-sky-500/40 transition cursor-pointer';
+            });
+        });
+
+        document.getElementById('btn-toggle-orbits').addEventListener('click', (e) => {
+            showOrbits = !showOrbits;
+            orbitLines.forEach((l) => (l.visible = showOrbits));
+            e.target.textContent = `Orbits: ${showOrbits ? 'ON' : 'OFF'}`;
+        });
+
+        document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+            showLabels = !showLabels;
+            labelSprites.forEach((s) => (s.visible = showLabels));
+            e.target.textContent = `Labels: ${showLabels ? 'ON' : 'OFF'}`;
+        });
+
+        const dirListEl = document.getElementById('body-directory');
+        document.getElementById('btn-collapse-dir').addEventListener('click', (e) => {
+            const hidden = dirListEl.classList.toggle('hidden');
+            e.target.textContent = hidden ? 'Show' : 'Hide';
+        });
+
+        function updateHUD() {
+            const phaseBadge = document.getElementById('phase-badge');
+            const hudCurrent = document.getElementById('hud-current');
+            const hudTarget = document.getElementById('hud-target');
+            const hudDeltaV = document.getElementById('hud-deltav');
+            const hudVelocity = document.getElementById('hud-velocity');
+            const hudManeuver = document.getElementById('hud-maneuver-text');
+            const hudPct = document.getElementById('hud-progress-pct');
+            const hudBar = document.getElementById('hud-progress-bar');
+
+            const currentObj = navState.currentBodyId ? celestialRegistry.get(navState.currentBodyId) : null;
+            const targetObj = navState.targetBodyId ? celestialRegistry.get(navState.targetBodyId) : null;
+
+            hudCurrent.textContent = currentObj ? currentObj.name : 'Solar System Overview';
+            hudTarget.textContent = targetObj ? targetObj.name : 'None Selected';
+            hudDeltaV.textContent = `${navState.deltaV.toFixed(2)} km/s`;
+
+            if (navState.mode === 'OVERVIEW') {
+                phaseBadge.textContent = 'Overview';
+                phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30';
+                hudManeuver.textContent = 'Select any planet or moon to plot Hohmann transfer';
+                hudVelocity.textContent = '0.00 km/s';
+                hudPct.textContent = '0%';
+                hudBar.style.width = '0%';
+            } else if (navState.mode === 'TRANSFERRING') {
+                const pct = Math.round(navState.progress * 100);
+                let phaseLabel = 'Coasting Ellipse';
+                if (navState.progress < 0.14) phaseLabel = 'Periapsis Departure Burn';
+                else if (navState.progress > 0.86) phaseLabel = 'Orbital Insertion Burn';
+
+                phaseBadge.textContent = 'Transfer';
+                phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                hudManeuver.textContent = `${phaseLabel} → ${targetObj ? targetObj.name : ''}`;
+                hudPct.textContent = `${pct}%`;
+                hudBar.style.width = `${pct}%`;
+
+                // Instantaneous Vis-Viva speed readout
+                const speedSim = 29.78 * Math.sqrt(33 / Math.max(8, THREE.MathUtils.lerp(navState.r1, navState.r2, navState.progress)));
+                hudVelocity.textContent = `${speedSim.toFixed(2)} km/s`;
+            } else if (navState.mode === 'ORBITING') {
+                phaseBadge.textContent = 'In Orbit';
+                phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                hudManeuver.textContent = `Station-keeping around ${currentObj ? currentObj.name : 'Target'}`;
+                hudPct.textContent = '100%';
+                hudBar.style.width = '100%';
+                const orbSpeed = currentObj && currentObj.distance > 0 ? (29.78 * Math.sqrt(33 / currentObj.distance)) : 0;
+                hudVelocity.textContent = `${orbSpeed.toFixed(2)} km/s`;
+            }
+        }
+
+        // ============================================================================
+        // 10. ANIMATION & SIMULATION LOOP
+        // ============================================================================
+        const clock = new THREE.Clock();
+        const prevTargetWorldPos = new THREE.Vector3();
+        const currTargetWorldPos = new THREE.Vector3();
+
+        function updateCelestialMotion(dt) {
+            const simDt = dt * timeWarp;
+
+            celestialRegistry.forEach((body) => {
+                // Axial rotation
+                body.mesh.rotation.y += body.rotationSpeed * simDt;
+
+                // Orbital revolution
+                if (body.distance > 0) {
+                    body.angle += body.orbitalSpeed * simDt;
+                    body.container.position.set(
+                        Math.cos(body.angle) * body.distance,
+                        0,
+                        Math.sin(body.angle) * body.distance
+                    );
+                }
+            });
+        }
+
+        function updateNavigationAndCamera(dt) {
+            if (navState.mode === 'TRANSFERRING' && navState.targetBodyId) {
+                const targetBody = celestialRegistry.get(navState.targetBodyId);
+                navState.elapsed += dt * Math.max(0.6, Math.sqrt(timeWarp || 1));
+                navState.progress = Math.min(1, navState.elapsed / navState.duration);
+
+                // Compute live center of attraction (Sun or parent planet)
+                const centerPos = new THREE.Vector3(0, 0, 0);
+                if (navState.centralAtriumBodyId) {
+                    celestialRegistry.get(navState.centralAtriumBodyId).container.getWorldPosition(centerPos);
+                }
+
+                // Compute live destination vantage point in world coordinates
+                const targetWorld = new THREE.Vector3();
+                targetBody.container.getWorldPosition(targetWorld);
+                const desiredEndWorld = targetWorld.clone().add(navState.targetVantageOffset);
+
+                // Evaluate Keplerian Hohmann ellipse position
+                const ellipsePos = evaluateHohmannPosition(
+                    navState.progress,
+                    centerPos,
+                    navState.r1,
+                    navState.r2,
+                    navState.theta1,
+                    navState.direction,
+                    navState.startWorldPos.y,
+                    desiredEndWorld.y
+                );
+
+                // Blend smoothly into the moving target's exact orbital intercept during final 35% of transfer
+                // so orbital insertion matches the target's instantaneous position seamlessly
+                const interceptBlend = Math.pow(navState.progress, 2.2);
+                const newRigPos = ellipsePos.lerp(desiredEndWorld, interceptBlend);
+
+                playerRig.position.copy(newRigPos);
+
+                if (!renderer.xr.isPresenting) {
+                    camera.position.set(0, 0, 0);
+                    controls.target.lerp(targetWorld, 0.14);
+                }
+
+                // Pulse arrival marker
+                if (navState.arrivalMarker) {
+                    navState.arrivalMarker.position.copy(targetWorld);
+                    const s = 1 + 0.25 * Math.sin(clock.elapsedTime * 8);
+                    navState.arrivalMarker.scale.set(s, s, 1);
+                }
+
+                if (navState.progress >= 1) {
+                    // Complete Orbital Insertion Burn!
+                    navState.mode = 'ORBITING';
+                    navState.currentBodyId = navState.targetBodyId;
+                    targetBody.container.getWorldPosition(prevTargetWorldPos);
+                    clearTransferVisuals();
+                }
+
+                updateHUD();
+            } else if (navState.mode === 'ORBITING' && navState.currentBodyId) {
+                const anchoredBody = celestialRegistry.get(navState.currentBodyId);
+                if (anchoredBody) {
+                    anchoredBody.container.getWorldPosition(currTargetWorldPos);
+                    const deltaMove = currTargetWorldPos.clone().sub(prevTargetWorldPos);
+
+                    // Move playerRig with the orbiting planet/moon so the user rides along in orbit
+                    playerRig.position.add(deltaMove);
+                    if (!renderer.xr.isPresenting) {
+                        controls.target.add(deltaMove);
+                    }
+                    prevTargetWorldPos.copy(currTargetWorldPos);
+                }
+            }
+        }
+
+        function updateRaycastingAndHover() {
+            let newHoverId = null;
+
+            if (renderer.xr.isPresenting) {
+                vrHudMesh.visible = true;
+                // Check both VR controllers
+                for (const ctrl of vrControllers) {
+                    const hitId = raycastFromController(ctrl);
+                    const laser = ctrl.getObjectByName('laser');
+                    if (hitId) {
+                        newHoverId = hitId;
+                        if (laser) laser.material.color.set('#10b981');
+                        break;
+                    } else if (laser) {
+                        laser.material.color.set('#38bdf8');
+                    }
+                }
+                renderVRHudCanvas();
+            } else {
+                vrHudMesh.visible = false;
+                if (pointerNDC.x >= -1 && pointerNDC.x <= 1) {
+                    raycaster.setFromCamera(pointerNDC, camera);
+                    const hits = raycaster.intersectObjects(interactiveMeshes, false);
+                    if (hits.length > 0) {
+                        newHoverId = hits[0].object.userData.bodyId;
+                    }
+                }
+            }
+
+            hoveredBodyId = newHoverId;
+
+            if (hoveredBodyId) {
+                const body = celestialRegistry.get(hoveredBodyId);
+                const worldPos = new THREE.Vector3();
+                body.container.getWorldPosition(worldPos);
+
+                hoverReticle.visible = true;
+                hoverReticle.position.copy(worldPos);
+                const rScale = body.radius * 1.15;
+                hoverReticle.scale.set(rScale, rScale, rScale);
+                hoverReticle.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+
+                if (!renderer.xr.isPresenting) {
+                    document.body.style.cursor = 'pointer';
+                    tooltipEl.classList.remove('hidden');
+                    document.getElementById('tt-name').textContent = body.name;
+                    document.getElementById('tt-type').textContent = body.type;
+                    document.getElementById('tt-dist').textContent = body.realAU;
+                    document.getElementById('tt-moons').textContent = body.isMoon ? 'N/A' : (body.moons ? body.moons.length : 0);
+
+                    const parentRow = document.getElementById('tt-parent-row');
+                    if (body.isMoon && body.parentBody) {
+                        parentRow.classList.remove('hidden');
+                        document.getElementById('tt-parent').textContent = body.parentBody.name;
+                    } else {
+                        parentRow.classList.add('hidden');
+                    }
+                }
+            } else {
+                hoverReticle.visible = false;
+                if (!renderer.xr.isPresenting) {
+                    document.body.style.cursor = 'grab';
+                    tooltipEl.classList.add('hidden');
+                }
+            }
+        }
+
+        // Handle Window Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start Main WebXR Animation Loop
+        window.onload = function () {
+            updateHUD();
+            renderer.setAnimationLoop(() => {
+                const dt = Math.min(clock.getDelta(), 0.1);
+                updateCelestialMotion(dt);
+                updateNavigationAndCamera(dt);
+                updateRaycastingAndHover();
+
+                if (!renderer.xr.isPresenting) {
+                    controls.update();
+                }
+
+                renderer.render(scene, camera);
+            });
+        };
+    </script>
+</body>
+</html>
