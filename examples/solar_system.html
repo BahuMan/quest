@@ -207,15 +207,17 @@
         // Scale Philosophy:
         // - Radii are dramatically enlarged so planets and moons look majestic and easy to target.
         // - Distances are compressed non-linearly so inner & outer planets fit in a cohesive diorama.
-        // - Mean orbital angular velocity follows compressed Keplerian scaling (omega ~ r^-1.15) for visual clarity.
+        // - Orbital inclinations reflect real astronomical tilts relative to the ecliptic.
 
         const SOLAR_SYSTEM_DATA = [
             {
                 id: 'sun',
                 name: 'Sun',
                 type: 'Star',
+                category: 'planets',
                 radius: 7.2,
                 distance: 0,
+                inclination: 0,
                 realAU: '0.00 AU',
                 tilt: 7.25,
                 rotationSpeed: 0.12,
@@ -229,8 +231,10 @@
                 id: 'mercury',
                 name: 'Mercury',
                 type: 'Terrestrial Planet',
+                category: 'planets',
                 radius: 1.05,
                 distance: 15,
+                inclination: 7.00,
                 realAU: '0.39 AU',
                 tilt: 0.03,
                 rotationSpeed: 0.15,
@@ -245,8 +249,10 @@
                 id: 'venus',
                 name: 'Venus',
                 type: 'Terrestrial Planet',
+                category: 'planets',
                 radius: 1.65,
                 distance: 23,
+                inclination: 3.39,
                 realAU: '0.72 AU',
                 tilt: 177.3,
                 rotationSpeed: -0.08,
@@ -262,12 +268,14 @@
                 id: 'earth',
                 name: 'Earth',
                 type: 'Terrestrial Planet',
-                radius: 1.85,
-                distance: 33,
+                category: 'planets',
+                radius: 1.95,
+                distance: 34,
+                inclination: 0.00,
                 realAU: '1.00 AU',
                 tilt: 23.44,
                 rotationSpeed: 0.65,
-                orbitalSpeed: 0.21,
+                orbitalSpeed: 0.20,
                 initialAngle: 0.2,
                 color: '#3b82f6',
                 atmosphereColor: '#60a5fa',
@@ -278,12 +286,14 @@
                         id: 'moon',
                         name: 'Moon',
                         type: 'Natural Satellite',
-                        radius: 0.52,
-                        distance: 3.6,
+                        category: 'moons',
+                        radius: 0.68,
+                        distance: 5.4,
+                        inclination: 5.14,
                         realAU: '384,400 km',
                         tilt: 6.68,
                         rotationSpeed: 0.3,
-                        orbitalSpeed: 1.4,
+                        orbitalSpeed: 1.15,
                         initialAngle: 0.5,
                         color: '#cbd5e1',
                         textureType: 'cratered',
@@ -295,12 +305,14 @@
                 id: 'mars',
                 name: 'Mars',
                 type: 'Terrestrial Planet',
-                radius: 1.38,
-                distance: 44,
+                category: 'planets',
+                radius: 1.55,
+                distance: 46,
+                inclination: 1.85,
                 realAU: '1.52 AU',
                 tilt: 25.19,
-                rotationSpeed: 0.62,
-                orbitalSpeed: 0.165,
+                rotationSpeed: 0.55,
+                orbitalSpeed: 0.16,
                 initialAngle: 4.1,
                 color: '#ef4444',
                 atmosphereColor: '#fb923c',
@@ -311,8 +323,10 @@
                         id: 'phobos',
                         name: 'Phobos',
                         type: 'Moon (Mars I)',
+                        category: 'moons',
                         radius: 0.28,
-                        distance: 2.3,
+                        distance: 2.7,
+                        inclination: 1.09,
                         realAU: '9,376 km',
                         tilt: 1.1,
                         rotationSpeed: 0.8,
@@ -326,8 +340,10 @@
                         id: 'deimos',
                         name: 'Deimos',
                         type: 'Moon (Mars II)',
+                        category: 'moons',
                         radius: 0.24,
-                        distance: 3.1,
+                        distance: 3.5,
+                        inclination: 1.79,
                         realAU: '23,463 km',
                         tilt: 1.8,
                         rotationSpeed: 0.7,
@@ -343,8 +359,10 @@
                 id: 'jupiter',
                 name: 'Jupiter',
                 type: 'Gas Giant',
+                category: 'planets',
                 radius: 4.4,
-                distance: 64,
+                distance: 66,
+                inclination: 1.31,
                 realAU: '5.20 AU',
                 tilt: 3.13,
                 rotationSpeed: 1.15,
@@ -359,8 +377,10 @@
                         id: 'io',
                         name: 'Io',
                         type: 'Galilean Moon',
+                        category: 'moons',
                         radius: 0.52,
                         distance: 6.2,
+                        inclination: 0.05,
                         realAU: '421,700 km',
                         tilt: 0.05,
                         rotationSpeed: 0.8,
@@ -374,8 +394,10 @@
                         id: 'europa',
                         name: 'Europa',
                         type: 'Galilean Moon',
+                        category: 'moons',
                         radius: 0.48,
                         distance: 7.5,
+                        inclination: 0.47,
                         realAU: '670,900 km',
                         tilt: 0.47,
                         rotationSpeed: 0.7,
@@ -389,8 +411,10 @@
                         id: 'ganymede',
                         name: 'Ganymede',
                         type: 'Galilean Moon',
+                        category: 'moons',
                         radius: 0.68,
                         distance: 9.0,
+                        inclination: 0.20,
                         realAU: '1,070,400 km',
                         tilt: 0.2,
                         rotationSpeed: 0.6,
@@ -404,8 +428,10 @@
                         id: 'callisto',
                         name: 'Callisto',
                         type: 'Galilean Moon',
+                        category: 'moons',
                         radius: 0.62,
                         distance: 10.6,
+                        inclination: 0.19,
                         realAU: '1,882,700 km',
                         tilt: 0.19,
                         rotationSpeed: 0.5,
@@ -421,8 +447,10 @@
                 id: 'saturn',
                 name: 'Saturn',
                 type: 'Gas Giant',
+                category: 'planets',
                 radius: 3.7,
-                distance: 90,
+                distance: 92,
+                inclination: 2.49,
                 realAU: '9.58 AU',
                 tilt: 26.73,
                 rotationSpeed: 1.05,
@@ -443,8 +471,10 @@
                         id: 'enceladus',
                         name: 'Enceladus',
                         type: 'Icy Moon',
+                        category: 'moons',
                         radius: 0.36,
                         distance: 9.6,
+                        inclination: 0.02,
                         realAU: '237,948 km',
                         tilt: 0.02,
                         rotationSpeed: 0.9,
@@ -458,8 +488,10 @@
                         id: 'titan',
                         name: 'Titan',
                         type: 'Major Moon',
+                        category: 'moons',
                         radius: 0.72,
                         distance: 11.4,
+                        inclination: 0.35,
                         realAU: '1,221,870 km',
                         tilt: 0.3,
                         rotationSpeed: 0.5,
@@ -476,8 +508,10 @@
                 id: 'uranus',
                 name: 'Uranus',
                 type: 'Ice Giant',
+                category: 'planets',
                 radius: 2.55,
-                distance: 114,
+                distance: 116,
+                inclination: 0.77,
                 realAU: '19.20 AU',
                 tilt: 97.77,
                 rotationSpeed: -0.85,
@@ -498,8 +532,10 @@
                         id: 'titania',
                         name: 'Titania',
                         type: 'Major Moon',
+                        category: 'moons',
                         radius: 0.42,
                         distance: 5.3,
+                        inclination: 0.34,
                         realAU: '435,910 km',
                         tilt: 0.3,
                         rotationSpeed: 0.6,
@@ -513,8 +549,10 @@
                         id: 'oberon',
                         name: 'Oberon',
                         type: 'Major Moon',
+                        category: 'moons',
                         radius: 0.40,
                         distance: 6.4,
+                        inclination: 0.06,
                         realAU: '583,520 km',
                         tilt: 0.1,
                         rotationSpeed: 0.5,
@@ -530,8 +568,10 @@
                 id: 'neptune',
                 name: 'Neptune',
                 type: 'Ice Giant',
+                category: 'planets',
                 radius: 2.48,
-                distance: 136,
+                distance: 138,
+                inclination: 1.77,
                 realAU: '30.05 AU',
                 tilt: 28.32,
                 rotationSpeed: 0.9,
@@ -546,8 +586,10 @@
                         id: 'triton',
                         name: 'Triton',
                         type: 'Retrograde Moon',
+                        category: 'moons',
                         radius: 0.54,
                         distance: 4.8,
+                        inclination: 156.8,
                         realAU: '354,759 km',
                         tilt: 156.8,
                         rotationSpeed: -0.6,
@@ -563,8 +605,10 @@
                 id: 'pluto',
                 name: 'Pluto',
                 type: 'Dwarf Planet',
+                category: 'planets',
                 radius: 0.95,
-                distance: 156,
+                distance: 160,
+                inclination: 17.16,
                 realAU: '39.48 AU',
                 tilt: 122.5,
                 rotationSpeed: -0.35,
@@ -578,8 +622,10 @@
                         id: 'charon',
                         name: 'Charon',
                         type: 'Binary Moon',
+                        category: 'moons',
                         radius: 0.48,
                         distance: 2.4,
+                        inclination: 0.08,
                         realAU: '19,591 km',
                         tilt: 0.0,
                         rotationSpeed: -0.35,
@@ -931,24 +977,37 @@
             return line;
         }
 
+        // Categorized directory containers for clean UI navigation
+        const directoryBuckets = {
+            planets: [],
+            moons: [],
+            earth_lagrange: [],
+            deep_space: [],
+            rovers: []
+        };
+
         function buildSolarSystem() {
-            const directoryEl = document.getElementById('body-directory');
-
             SOLAR_SYSTEM_DATA.forEach((pData) => {
-                // Orbit pivot around Sun
-                const orbitGroup = new THREE.Group();
-                scene.add(orbitGroup);
+                // Orbital inclination plane group (gives each planet its true astronomical orbital tilt)
+                const orbitPlaneGroup = new THREE.Group();
+                orbitPlaneGroup.rotation.z = THREE.MathUtils.degToRad(pData.inclination || 0);
+                orbitPlaneGroup.rotation.x = THREE.MathUtils.degToRad((pData.inclination || 0) * 0.35);
+                scene.add(orbitPlaneGroup);
 
-                // Orbit path line
+                // Orbit path line inside the inclined orbital plane
                 if (pData.distance > 0) {
-                    const orbitLine = createOrbitRing(pData.distance, pData.color, 0.26);
-                    scene.add(orbitLine);
+                    const orbitLine = createOrbitRing(pData.distance, pData.color, 0.28);
+                    orbitPlaneGroup.add(orbitLine);
                 }
 
-                // Body container (positioned at orbital distance)
+                // Body container (positioned at orbital distance inside inclined plane)
                 const bodyContainer = new THREE.Group();
-                bodyContainer.position.set(Math.cos(pData.initialAngle) * pData.distance, 0, Math.sin(pData.initialAngle) * pData.distance);
-                scene.add(bodyContainer);
+                bodyContainer.position.set(
+                    Math.cos(pData.initialAngle) * pData.distance,
+                    0,
+                    Math.sin(pData.initialAngle) * pData.distance
+                );
+                orbitPlaneGroup.add(bodyContainer);
 
                 // Axial tilt group
                 const tiltGroup = new THREE.Group();
@@ -996,7 +1055,6 @@
                 // Planetary Rings (Saturn, Uranus)
                 if (pData.rings) {
                     const rGeom = new THREE.RingGeometry(pData.rings.innerRadius, pData.rings.outerRadius, 96);
-                    // Adjust UVs so radial texture maps cleanly from inner to outer radius
                     const pos = rGeom.attributes.position;
                     const uv = rGeom.attributes.uv;
                     const v3 = new THREE.Vector3();
@@ -1028,23 +1086,29 @@
                 const runtimeBody = {
                     ...pData,
                     isMoon: false,
+                    isSpacecraft: false,
+                    isRover: false,
                     parentBody: null,
                     angle: pData.initialAngle,
+                    orbitPlaneGroup: orbitPlaneGroup,
                     container: bodyContainer,
+                    tiltGroup: tiltGroup,
                     mesh: mesh,
                     label: label
                 };
                 mesh.userData.bodyId = pData.id;
                 interactiveMeshes.push(mesh);
                 celestialRegistry.set(pData.id, runtimeBody);
-
-                // Add to Directory UI
-                addDirectoryItem(directoryEl, runtimeBody, false);
+                directoryBuckets.planets.push(runtimeBody);
 
                 // Build Moons for this Planet
                 (pData.moons || []).forEach((mData) => {
+                    const moonOrbitPlane = new THREE.Group();
+                    moonOrbitPlane.rotation.z = THREE.MathUtils.degToRad(mData.inclination || 0);
+                    bodyContainer.add(moonOrbitPlane);
+
                     const moonOrbitLine = createOrbitRing(mData.distance, '#94a3b8', 0.22);
-                    bodyContainer.add(moonOrbitLine);
+                    moonOrbitPlane.add(moonOrbitLine);
 
                     const moonContainer = new THREE.Group();
                     moonContainer.position.set(
@@ -1052,7 +1116,11 @@
                         0,
                         Math.sin(mData.initialAngle) * mData.distance
                     );
-                    bodyContainer.add(moonContainer);
+                    moonOrbitPlane.add(moonContainer);
+
+                    const moonTiltGroup = new THREE.Group();
+                    moonTiltGroup.rotation.z = THREE.MathUtils.degToRad(mData.tilt || 0);
+                    moonContainer.add(moonTiltGroup);
 
                     const mGeom = new THREE.SphereGeometry(mData.radius, 32, 24);
                     const mTex = createProceduralPlanetTexture(mData);
@@ -1062,7 +1130,7 @@
                         metalness: 0.05
                     });
                     const mMesh = new THREE.Mesh(mGeom, mMat);
-                    moonContainer.add(mMesh);
+                    moonTiltGroup.add(mMesh);
 
                     const mLabel = createLabelSprite(mData.name, true);
                     mLabel.position.set(0, mData.radius + 0.75, 0);
@@ -1072,40 +1140,973 @@
                     const runtimeMoon = {
                         ...mData,
                         isMoon: true,
+                        isSpacecraft: false,
+                        isRover: false,
                         parentBody: runtimeBody,
                         angle: mData.initialAngle,
+                        orbitPlaneGroup: moonOrbitPlane,
                         container: moonContainer,
+                        tiltGroup: moonTiltGroup,
                         mesh: mMesh,
                         label: mLabel
                     };
                     mMesh.userData.bodyId = mData.id;
                     interactiveMeshes.push(mMesh);
                     celestialRegistry.set(mData.id, runtimeMoon);
-
-                    addDirectoryItem(directoryEl, runtimeMoon, true);
+                    directoryBuckets.moons.push(runtimeMoon);
                 });
             });
         }
 
-        function addDirectoryItem(container, body, isMoon) {
-            const btn = document.createElement('button');
-            btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition cursor-pointer ${
-                isMoon
-                    ? 'pl-6 text-slate-300 hover:bg-slate-800/80 hover:text-sky-200'
-                    : 'font-semibold text-white bg-slate-900/50 hover:bg-sky-500/25 border border-slate-800/80'
-            }`;
-            btn.innerHTML = `
-                <span class="flex items-center gap-2 truncate">
-                    <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${body.color}"></span>
-                    <span class="truncate">${body.name}</span>
-                </span>
-                <span class="text-[10px] text-slate-400 mono">${isMoon ? 'Moon' : body.realAU}</span>
-            `;
-            btn.addEventListener('click', () => initiateHohmannTransfer(body.id));
-            container.appendChild(btn);
+        // ============================================================================
+        // 5B. PROCEDURAL 3D SPACECRAFT, LAGRANGE SATELLITES, VOYAGERS & SURFACE ROVERS
+        // ============================================================================
+        function registerInteractiveGroup(group, bodyId) {
+            group.traverse((child) => {
+                if (child.isMesh) {
+                    child.userData.bodyId = bodyId;
+                    interactiveMeshes.push(child);
+                }
+            });
+        }
+
+        function createISSModel() {
+            const g = new THREE.Group();
+            const trussMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.7, roughness: 0.3 });
+            const moduleMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.4, roughness: 0.4 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.8, roughness: 0.25 });
+            const solarMat = new THREE.MeshStandardMaterial({
+                color: '#b45309',
+                emissive: '#78350f',
+                emissiveIntensity: 0.35,
+                metalness: 0.85,
+                roughness: 0.2,
+                side: THREE.DoubleSide
+            });
+
+            // Main Integrated Truss Structure
+            const truss = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.05), trussMat);
+            g.add(truss);
+
+            // Pressurized Habitation & Lab Modules (Zvezda, Unity, Destiny, Columbus, Kibo)
+            const mainStack = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.55, 12), moduleMat);
+            mainStack.rotation.x = Math.PI / 2;
+            g.add(mainStack);
+
+            const crossLab = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.38, 12), goldMat);
+            crossLab.rotation.z = Math.PI / 2;
+            crossLab.position.z = 0.12;
+            g.add(crossLab);
+
+            // 4 Pairs of Large Copper-Gold Solar Array Wings
+            [-0.52, -0.34, 0.34, 0.52].forEach((xPos) => {
+                const wingTop = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.008, 0.42), solarMat);
+                wingTop.position.set(xPos, 0.02, 0.24);
+                g.add(wingTop);
+
+                const wingBot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.008, 0.42), solarMat);
+                wingBot.position.set(xPos, 0.02, -0.24);
+                g.add(wingBot);
+            });
+
+            // Invisible hit sphere for easy pointing/clicking in VR & Desktop
+            const hitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.68, 12, 12),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            g.add(hitSphere);
+            return g;
+        }
+
+        function createSpaceShuttleModel() {
+            const g = new THREE.Group();
+            const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4, metalness: 0.2 });
+            const blackMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85, metalness: 0.1 });
+            const nozzleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.8, roughness: 0.3 });
+
+            // Forward Nose & Fuselage
+            const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.52, 12), whiteMat);
+            fuselage.rotation.x = Math.PI / 2;
+            g.add(fuselage);
+
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 12), blackMat);
+            nose.rotation.x = Math.PI / 2;
+            nose.position.z = 0.35;
+            g.add(nose);
+
+            // Double-Delta Wings
+            const wingShape = new THREE.Shape();
+            wingShape.moveTo(0, 0.22);
+            wingShape.lineTo(0.32, -0.24);
+            wingShape.lineTo(0.32, -0.28);
+            wingShape.lineTo(-0.32, -0.28);
+            wingShape.lineTo(-0.32, -0.24);
+            wingShape.closePath();
+
+            const wingGeom = new THREE.ExtrudeGeometry(wingShape, { depth: 0.018, bevelEnabled: false });
+            const wings = new THREE.Mesh(wingGeom, whiteMat);
+            wings.rotation.x = Math.PI / 2;
+            wings.position.set(0, -0.03, 0.04);
+            g.add(wings);
+
+            // Black Thermal Belly Underside
+            const belly = new THREE.Mesh(wingGeom, blackMat);
+            belly.rotation.x = Math.PI / 2;
+            belly.position.set(0, -0.045, 0.04);
+            g.add(belly);
+
+            // Vertical Tail Stabilizer
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.22, 0.16), whiteMat);
+            tail.position.set(0, 0.13, -0.18);
+            g.add(tail);
+
+            // 3 RS-25 Main Engine Bells
+            [
+                [0, 0.03, -0.28],
+                [-0.035, -0.02, -0.28],
+                [0.035, -0.02, -0.28]
+            ].forEach(([x, y, z]) => {
+                const bell = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.07, 10), nozzleMat);
+                bell.rotation.x = -Math.PI / 2;
+                bell.position.set(x, y, z);
+                g.add(bell);
+            });
+
+            const hitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.45, 12, 12),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            g.add(hitSphere);
+            return g;
+        }
+
+        function createSoyuzModel() {
+            const g = new THREE.Group();
+            const greenWhiteMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.45, metalness: 0.3 });
+            const serviceMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
+            const solarMat = new THREE.MeshStandardMaterial({
+                color: '#1d4ed8',
+                emissive: '#1e3a8a',
+                emissiveIntensity: 0.4,
+                metalness: 0.8,
+                roughness: 0.2
+            });
+
+            // Spherical Orbital Module (Bo)
+            const orbitalMod = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), greenWhiteMat);
+            orbitalMod.position.z = 0.16;
+            g.add(orbitalMod);
+
+            // Docking Probe
+            const probe = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.02, 0.08, 8), serviceMat);
+            probe.rotation.x = Math.PI / 2;
+            probe.position.z = 0.26;
+            g.add(probe);
+
+            // Bell-shaped Descent Module (SA)
+            const descentMod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.11, 14), greenWhiteMat);
+            descentMod.rotation.x = Math.PI / 2;
+            descentMod.position.z = 0.04;
+            g.add(descentMod);
+
+            // Cylindrical Instrumentation/Propulsion Module (PAO)
+            const instrMod = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.16, 14), serviceMat);
+            instrMod.rotation.x = Math.PI / 2;
+            instrMod.position.z = -0.10;
+            g.add(instrMod);
+
+            // Twin Solar Wings
+            const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.006, 0.08), solarMat);
+            wingL.position.set(-0.21, 0, -0.10);
+            g.add(wingL);
+
+            const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.006, 0.08), solarMat);
+            wingR.position.set(0.21, 0, -0.10);
+            g.add(wingR);
+
+            const hitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.42, 12, 12),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            g.add(hitSphere);
+            return g;
+        }
+
+        function createLagrangeObservatoryModel(type) {
+            const g = new THREE.Group();
+            const goldMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.9, roughness: 0.18, side: THREE.DoubleSide });
+            const silverMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.75, roughness: 0.25, side: THREE.DoubleSide });
+            const kaptonMat = new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#6b21a8', emissiveIntensity: 0.25, metalness: 0.85, roughness: 0.2, side: THREE.DoubleSide });
+            const blueSolar = new THREE.MeshStandardMaterial({ color: '#2563eb', emissive: '#1d4ed8', emissiveIntensity: 0.35, metalness: 0.8, roughness: 0.2 });
+
+            if (type === 'jwst') {
+                // 5-Layer Kite-Shaped Sunshield
+                for (let i = 0; i < 5; i++) {
+                    const scale = 1 - i * 0.04;
+                    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.42 * scale, 0.005, 4), i % 2 === 0 ? silverMat : kaptonMat);
+                    shield.scale.set(1.45, 1, 0.85);
+                    shield.position.y = -0.05 + i * 0.016;
+                    g.add(shield);
+                }
+                // Iconic Golden Primary Mirror (18-segment hexagonal approximation)
+                const primaryMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 6), goldMat);
+                primaryMirror.rotation.x = Math.PI / 2;
+                primaryMirror.position.set(0, 0.21, 0.05);
+                g.add(primaryMirror);
+
+                // Secondary Mirror & Tripod Struts
+                const secMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 12), goldMat);
+                secMirror.rotation.x = Math.PI / 2;
+                secMirror.position.set(0, 0.21, 0.32);
+                g.add(secMirror);
+
+                const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.30, 6), silverMat);
+                strut.rotation.x = Math.PI / 2;
+                strut.position.set(0, 0.26, 0.18);
+                g.add(strut);
+            } else if (type === 'gaia') {
+                // Gaia's distinctive wide circular deployable sunshield + central hat payload
+                const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.012, 32), silverMat);
+                g.add(disc);
+                const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.18, 16), goldMat);
+                hat.position.y = 0.09;
+                g.add(hat);
+            } else if (type === 'euclid') {
+                // Euclid's flat sunshield + cylindrical Korsch telescope barrel
+                const shield = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.015), goldMat);
+                shield.position.z = -0.10;
+                g.add(shield);
+                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.34, 16), silverMat);
+                barrel.position.z = 0.04;
+                g.add(barrel);
+            } else {
+                // SOHO / DSCOVR Cube Bus + Twin Solar Wings + High-Gain Dish
+                const bus = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.18), goldMat);
+                g.add(bus);
+                const wings = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.01), blueSolar);
+                g.add(wings);
+                const dish = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.06, 14), silverMat);
+                dish.position.set(0, 0.14, 0);
+                g.add(dish);
+            }
+
+            const hitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.55, 12, 12),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            g.add(hitSphere);
+            return g;
+        }
+
+        function createVoyagerModel() {
+            const g = new THREE.Group();
+            const dishMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3, metalness: 0.4, side: THREE.DoubleSide });
+            const busMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.7 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.85, roughness: 0.25 });
+
+            // Iconic 3.7m Parabolic High-Gain Antenna Dish
+            const dish = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.11, 20, 1, true), dishMat);
+            dish.rotation.x = Math.PI / 2;
+            dish.position.z = 0.08;
+            g.add(dish);
+
+            // 10-Sided Decagonal Bus
+            const bus = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.09, 10), busMat);
+            bus.rotation.x = Math.PI / 2;
+            g.add(bus);
+
+            // Magnetometer Boom (long thin lattice mast)
+            const magBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.85, 6), goldMat);
+            magBoom.position.set(0, 0.42, -0.02);
+            g.add(magBoom);
+
+            // RTG Power Boom
+            const rtgBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.45, 8), busMat);
+            rtgBoom.rotation.z = Math.PI / 3;
+            rtgBoom.position.set(-0.20, -0.14, -0.04);
+            g.add(rtgBoom);
+
+            // Scan Platform Boom
+            const scanBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.38, 8), goldMat);
+            scanBoom.rotation.z = -Math.PI / 3;
+            scanBoom.position.set(0.18, -0.12, 0.02);
+            g.add(scanBoom);
+
+            const hitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.65, 12, 12),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            g.add(hitSphere);
+            return g;
+        }
+
+        function createSurfaceRoverModel(roverStyle) {
+            // Grossly exaggerated scale so the rover's chassis, 6 wheels, mast, and solar/RTG deck
+            // are clearly visible from orbital space!
+            const g = new THREE.Group();
+            const chassisMat = new THREE.MeshStandardMaterial({
+                color: roverStyle === 'apollo' || roverStyle === 'yutu' ? '#fbbf24' : '#f8fafc',
+                metalness: 0.75,
+                roughness: 0.25
+            });
+            const darkMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.7, metalness: 0.4 });
+            const solarMat = new THREE.MeshStandardMaterial({
+                color: '#1d4ed8',
+                emissive: '#1e40af',
+                emissiveIntensity: 0.45,
+                metalness: 0.85,
+                roughness: 0.2
+            });
+            const accentMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#991b1b', emissiveIntensity: 0.3 });
+
+            // Main Rover Chassis Body (resting cleanly above y=0 surface contact)
+            const bodyW = 0.14, bodyH = 0.06, bodyL = 0.18;
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyL), chassisMat);
+            chassis.position.y = 0.065;
+            g.add(chassis);
+
+            // Wheels (4 for Apollo LRV, 6 for Mars Rovers & Yutu-2, 8 for Lunokhod)
+            const wheelPositionsZ = roverStyle === 'apollo'
+                ? [-0.065, 0.065]
+                : roverStyle === 'lunokhod'
+                    ? [-0.075, -0.025, 0.025, 0.075]
+                    : [-0.07, 0, 0.07];
+
+            wheelPositionsZ.forEach((wz) => {
+                [-0.085, 0.085].forEach((wx) => {
+                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 12), darkMat);
+                    wheel.rotation.z = Math.PI / 2;
+                    wheel.position.set(wx, 0.026, wz);
+                    g.add(wheel);
+                });
+            });
+
+            if (roverStyle === 'mars_rtg') {
+                // Perseverance / Curiosity Remote Sensing Mast + ChemCam/SuperCam Head + Rear RTG
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.11, 8), chassisMat);
+                mast.position.set(0.03, 0.14, 0.05);
+                g.add(mast);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.032, 0.036), chassisMat);
+                head.position.set(0.03, 0.20, 0.05);
+                g.add(head);
+
+                const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.015, 10), accentMat);
+                eye.rotation.x = Math.PI / 2;
+                eye.position.set(0.03, 0.20, 0.07);
+                g.add(eye);
+
+                const rtg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.07), chassisMat);
+                rtg.rotation.x = -0.35;
+                rtg.position.set(0, 0.10, -0.09);
+                g.add(rtg);
+            } else if (roverStyle === 'mars_solar' || roverStyle === 'yutu') {
+                // Spirit / Opportunity / Zhurong / Yutu-2 butterfly solar wings + camera mast
+                const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.008, 0.14), solarMat);
+                wingL.position.set(-0.11, 0.095, 0);
+                g.add(wingL);
+
+                const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.008, 0.14), solarMat);
+                wingR.position.set(0.11, 0.095, 0);
+                g.add(wingR);
+
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.10, 8), chassisMat);
+                mast.position.set(0, 0.13, 0.05);
+                g.add(mast);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.026, 0.03), chassisMat);
+                head.position.set(0, 0.185, 0.05);
+                g.add(head);
+            } else if (roverStyle === 'apollo') {
+                // Apollo Lunar Roving Vehicle (LRV): Twin Astronaut Seats + Gold High-Gain Umbrella Dish
+                const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 0.045), darkMat);
+                seatL.position.set(-0.032, 0.11, -0.01);
+                g.add(seatL);
+
+                const seatR = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 0.045), darkMat);
+                seatR.position.set(0.032, 0.11, -0.01);
+                g.add(seatR);
+
+                const dish = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.03, 14, 1, true), chassisMat);
+                dish.position.set(0, 0.14, 0.06);
+                g.add(dish);
+            } else if (roverStyle === 'lunokhod') {
+                // Iconic bathtub-shaped Lunokhod 1 hull with open solar lid
+                const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.065, 14), chassisMat);
+                tub.position.y = 0.075;
+                g.add(tub);
+
+                const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 14), solarMat);
+                lid.rotation.x = -0.55;
+                lid.position.set(0, 0.135, -0.04);
+                g.add(lid);
+            }
+
+            // Tiny Glowing Surface Beacon Ring & Vertical Pin so rovers are unmistakable from space
+            const beaconRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.14, 0.17, 24),
+                new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+            );
+            beaconRing.rotation.x = -Math.PI / 2;
+            beaconRing.position.y = 0.008;
+            g.add(beaconRing);
+
+            // Invisible hit sphere for easy pointing/clicking
+            const hitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 12, 12),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitSphere.position.y = 0.08;
+            g.add(hitSphere);
+            return g;
+        }
+
+        const customAnimatedOrbits = [];
+        const lagrangeUpdates = [];
+        const probeUpdates = [];
+
+        function buildSpacecraftAndRovers() {
+            const earthBody = celestialRegistry.get('earth');
+            const moonBody = celestialRegistry.get('moon');
+            const marsBody = celestialRegistry.get('mars');
+
+            // ------------------------------------------------------------------------
+            // A. EARTH ORBITING SPACECRAFT (ISS, Space Shuttle, Soyuz)
+            //    Placed cleanly at radii 2.65 - 3.35 around Earth (Moon is at 5.4)
+            // ------------------------------------------------------------------------
+            const earthOrbitCrafts = [
+                {
+                    id: 'iss',
+                    name: 'ISS',
+                    type: 'Space Station (LEO)',
+                    realAU: '408 km Alt',
+                    color: '#fbbf24',
+                    orbitRadius: 2.75,
+                    inclination: 51.6,
+                    orbitalSpeed: 2.1,
+                    initialAngle: 0.4,
+                    model: createISSModel()
+                },
+                {
+                    id: 'shuttle',
+                    name: 'Space Shuttle',
+                    type: 'Orbiter (LEO)',
+                    realAU: '380 km Alt',
+                    color: '#f8fafc',
+                    orbitRadius: 3.10,
+                    inclination: 28.5,
+                    orbitalSpeed: 1.85,
+                    initialAngle: 2.5,
+                    model: createSpaceShuttleModel()
+                },
+                {
+                    id: 'soyuz',
+                    name: 'Soyuz Capsule',
+                    type: 'Crew Spacecraft (LEO)',
+                    realAU: '415 km Alt',
+                    color: '#60a5fa',
+                    orbitRadius: 3.45,
+                    inclination: 51.6,
+                    orbitalSpeed: 1.65,
+                    initialAngle: 4.6,
+                    model: createSoyuzModel()
+                }
+            ];
+
+            earthOrbitCrafts.forEach((craft) => {
+                const planeGroup = new THREE.Group();
+                planeGroup.rotation.z = THREE.MathUtils.degToRad(craft.inclination);
+                earthBody.container.add(planeGroup);
+
+                const orbitLine = createOrbitRing(craft.orbitRadius, craft.color, 0.35);
+                planeGroup.add(orbitLine);
+
+                const craftContainer = new THREE.Group();
+                craftContainer.position.set(
+                    Math.cos(craft.initialAngle) * craft.orbitRadius,
+                    0,
+                    Math.sin(craft.initialAngle) * craft.orbitRadius
+                );
+                planeGroup.add(craftContainer);
+                craftContainer.add(craft.model);
+
+                const label = createLabelSprite(craft.name, true);
+                label.position.set(0, 0.52, 0);
+                label.scale.set(1.85, 0.46, 1);
+                craftContainer.add(label);
+                labelSprites.push(label);
+
+                registerInteractiveGroup(craft.model, craft.id);
+
+                const runtimeCraft = {
+                    id: craft.id,
+                    name: craft.name,
+                    type: craft.type,
+                    realAU: craft.realAU,
+                    color: craft.color,
+                    radius: 0.42,
+                    distance: craft.orbitRadius,
+                    isMoon: true, // Treated as Earth-orbiting sub-satellite for local Hohmann transfers
+                    isSpacecraft: true,
+                    isRover: false,
+                    parentBody: earthBody,
+                    angle: craft.initialAngle,
+                    orbitalSpeed: craft.orbitalSpeed,
+                    container: craftContainer,
+                    mesh: craft.model,
+                    label: label
+                };
+                celestialRegistry.set(craft.id, runtimeCraft);
+                directoryBuckets.earth_lagrange.push(runtimeCraft);
+                customAnimatedOrbits.push(runtimeCraft);
+            });
+
+            // ------------------------------------------------------------------------
+            // B. SUN-EARTH LAGRANGE POINT OBSERVATORIES (L1 & L2)
+            //    L1 sits between Earth (34) and Sun (~28.8 units from Sun)
+            //    L2 sits beyond Earth away from Sun (~39.2 units from Sun)
+            // ------------------------------------------------------------------------
+            const lagrangeList = [
+                {
+                    id: 'soho',
+                    name: 'SOHO (L1)',
+                    type: 'Sun-Earth L1 Solar Observatory',
+                    realAU: '0.99 AU (L1)',
+                    color: '#facc15',
+                    radialFactor: 0.855, // Sunward of Earth
+                    haloRadius: 1.05,
+                    haloPhase: 0.0,
+                    haloSpeed: 1.4,
+                    model: createLagrangeObservatoryModel('soho')
+                },
+                {
+                    id: 'dscovr',
+                    name: 'DSCOVR (L1)',
+                    type: 'Sun-Earth L1 Climate Sentinel',
+                    realAU: '0.99 AU (L1)',
+                    color: '#38bdf8',
+                    radialFactor: 0.855,
+                    haloRadius: 1.05,
+                    haloPhase: Math.PI,
+                    haloSpeed: 1.4,
+                    model: createLagrangeObservatoryModel('dscovr')
+                },
+                {
+                    id: 'jwst',
+                    name: 'James Webb (L2)',
+                    type: 'Sun-Earth L2 Space Telescope',
+                    realAU: '1.01 AU (L2)',
+                    color: '#fbbf24',
+                    radialFactor: 1.155, // Anti-sunward of Earth
+                    haloRadius: 1.35,
+                    haloPhase: 0.0,
+                    haloSpeed: 1.15,
+                    model: createLagrangeObservatoryModel('jwst')
+                },
+                {
+                    id: 'gaia',
+                    name: 'Gaia (L2)',
+                    type: 'Sun-Earth L2 Astrometry Mission',
+                    realAU: '1.01 AU (L2)',
+                    color: '#a5f3fc',
+                    radialFactor: 1.155,
+                    haloRadius: 1.35,
+                    haloPhase: (Math.PI * 2) / 3,
+                    haloSpeed: 1.15,
+                    model: createLagrangeObservatoryModel('gaia')
+                },
+                {
+                    id: 'euclid',
+                    name: 'Euclid (L2)',
+                    type: 'Sun-Earth L2 Dark Universe Probe',
+                    realAU: '1.01 AU (L2)',
+                    color: '#c084fc',
+                    radialFactor: 1.155,
+                    haloRadius: 1.35,
+                    haloPhase: (Math.PI * 4) / 3,
+                    haloSpeed: 1.15,
+                    model: createLagrangeObservatoryModel('euclid')
+                }
+            ];
+
+            // Visual L1 and L2 Halo Marker Rings in Heliocentric Space
+            const l1HaloRing = createOrbitRing(1.05, '#facc15', 0.35);
+            l1HaloRing.rotation.x = Math.PI / 2;
+            scene.add(l1HaloRing);
+
+            const l2HaloRing = createOrbitRing(1.35, '#c084fc', 0.35);
+            l2HaloRing.rotation.x = Math.PI / 2;
+            scene.add(l2HaloRing);
+
+            const earthWorldTmp = new THREE.Vector3();
+
+            lagrangeList.forEach((sat) => {
+                const container = new THREE.Group();
+                scene.add(container);
+                container.add(sat.model);
+
+                const label = createLabelSprite(sat.name, true);
+                label.position.set(0, 0.65, 0);
+                label.scale.set(2.1, 0.52, 1);
+                container.add(label);
+                labelSprites.push(label);
+
+                registerInteractiveGroup(sat.model, sat.id);
+
+                const runtimeSat = {
+                    id: sat.id,
+                    name: sat.name,
+                    type: sat.type,
+                    realAU: sat.realAU,
+                    color: sat.color,
+                    radius: 0.48,
+                    distance: earthBody.distance * sat.radialFactor,
+                    isMoon: false,
+                    isSpacecraft: true,
+                    isRover: false,
+                    parentBody: null,
+                    haloPhase: sat.haloPhase,
+                    haloSpeed: sat.haloSpeed,
+                    haloRadius: sat.haloRadius,
+                    radialFactor: sat.radialFactor,
+                    container: container,
+                    mesh: sat.model,
+                    label: label
+                };
+
+                celestialRegistry.set(sat.id, runtimeSat);
+                directoryBuckets.earth_lagrange.push(runtimeSat);
+
+                lagrangeUpdates.push((simDt) => {
+                    runtimeSat.haloPhase += runtimeSat.haloSpeed * simDt;
+                    earthBody.container.getWorldPosition(earthWorldTmp);
+
+                    // Radial vector from Sun (0,0,0) through Earth
+                    const dir = earthWorldTmp.clone().normalize();
+                    const up = new THREE.Vector3(0, 1, 0);
+                    const tangent = new THREE.Vector3().crossVectors(up, dir).normalize();
+
+                    const lPointCenter = earthWorldTmp.clone().multiplyScalar(runtimeSat.radialFactor);
+                    const haloOffset = tangent.multiplyScalar(Math.cos(runtimeSat.haloPhase) * runtimeSat.haloRadius)
+                        .add(up.clone().multiplyScalar(Math.sin(runtimeSat.haloPhase) * runtimeSat.haloRadius * 0.72));
+
+                    container.position.copy(lPointCenter).add(haloOffset);
+                    // Orient JWST / SOHO sunshield toward the Sun
+                    container.lookAt(0, 0, 0);
+
+                    if (sat.id === 'soho') l1HaloRing.position.copy(lPointCenter);
+                    if (sat.id === 'jwst') l2HaloRing.position.copy(lPointCenter);
+                });
+            });
+
+            // Initialize L1/L2 positions immediately
+            lagrangeUpdates.forEach((fn) => fn(0));
+
+            // ------------------------------------------------------------------------
+            // C. DEEP SPACE PROBES INSIDE PLUTO'S ORBIT (Voyager 1 & Voyager 2)
+            //    Pluto is at distance 160; Voyagers are placed at ~128-142 inside Pluto's orbit
+            // ------------------------------------------------------------------------
+            const voyagers = [
+                {
+                    id: 'voyager1',
+                    name: 'Voyager 1',
+                    type: 'Interstellar Probe (Outer System)',
+                    realAU: 'Inside Pluto Orbit',
+                    color: '#38bdf8',
+                    startPos: new THREE.Vector3(98, 22, -78), // r ~ 127 units (< Pluto 160)
+                    velocityDir: new THREE.Vector3(0.75, 0.22, -0.62).normalize(),
+                    speed: 0.16
+                },
+                {
+                    id: 'voyager2',
+                    name: 'Voyager 2',
+                    type: 'Interstellar Probe (Outer System)',
+                    realAU: 'Inside Pluto Orbit',
+                    color: '#34d399',
+                    startPos: new THREE.Vector3(-106, -18, 86), // r ~ 137 units (< Pluto 160)
+                    velocityDir: new THREE.Vector3(-0.76, -0.18, 0.62).normalize(),
+                    speed: 0.14
+                }
+            ];
+
+            voyagers.forEach((vData) => {
+                const container = new THREE.Group();
+                container.position.copy(vData.startPos);
+                scene.add(container);
+
+                const model = createVoyagerModel();
+                // Point High-Gain Antenna back toward Earth/Sun
+                model.lookAt(0, 0, 0);
+                container.add(model);
+
+                // Dashed outbound trajectory trail inside Pluto's orbit
+                const trailStart = vData.startPos.clone().addScaledVector(vData.velocityDir, -24);
+                const trailEnd = vData.startPos.clone().addScaledVector(vData.velocityDir, 16);
+                const trailGeom = new THREE.BufferGeometry().setFromPoints([trailStart, trailEnd]);
+                const trailMat = new THREE.LineDashedMaterial({
+                    color: vData.color,
+                    dashSize: 1.2,
+                    gapSize: 0.8,
+                    transparent: true,
+                    opacity: 0.55
+                });
+                const trailLine = new THREE.Line(trailGeom, trailMat);
+                trailLine.computeLineDistances();
+                orbitLines.push(trailLine);
+                scene.add(trailLine);
+
+                const label = createLabelSprite(vData.name, true);
+                label.position.set(0, 0.85, 0);
+                label.scale.set(2.3, 0.56, 1);
+                container.add(label);
+                labelSprites.push(label);
+
+                registerInteractiveGroup(model, vData.id);
+
+                const runtimeVoyager = {
+                    id: vData.id,
+                    name: vData.name,
+                    type: vData.type,
+                    realAU: vData.realAU,
+                    color: vData.color,
+                    radius: 0.55,
+                    distance: vData.startPos.length(),
+                    isMoon: false,
+                    isSpacecraft: true,
+                    isRover: false,
+                    parentBody: null,
+                    container: container,
+                    mesh: model,
+                    label: label
+                };
+
+                celestialRegistry.set(vData.id, runtimeVoyager);
+                directoryBuckets.deep_space.push(runtimeVoyager);
+
+                probeUpdates.push((simDt) => {
+                    // Gently advance outbound while staying cleanly inside Pluto's 160-unit orbit
+                    if (container.position.length() < 152) {
+                        container.position.addScaledVector(vData.velocityDir, vData.speed * simDt);
+                        runtimeVoyager.distance = container.position.length();
+                    }
+                    model.lookAt(0, 0, 0);
+                });
+            });
+
+            // ------------------------------------------------------------------------
+            // D. GROSSLY EXAGGERATED SURFACE ROVERS ON MARS & THE MOON
+            //    Mounted directly on the rotating tiltGroup globes so they rotate
+            //    with the surface and are clearly visible from orbital space!
+            // ------------------------------------------------------------------------
+            const surfaceRovers = [
+                // Mars Rovers (Mars radius = 1.55)
+                {
+                    id: 'perseverance',
+                    name: 'Perseverance Rover',
+                    type: 'Mars Rover (Jezero Crater)',
+                    realAU: 'Mars • 18.4°N',
+                    color: '#f8fafc',
+                    hostBody: marsBody,
+                    latDeg: 18.4,
+                    lonDeg: 77.5,
+                    style: 'mars_rtg'
+                },
+                {
+                    id: 'curiosity',
+                    name: 'Curiosity Rover',
+                    type: 'Mars Rover (Gale Crater)',
+                    realAU: 'Mars • 4.6°S',
+                    color: '#e2e8f0',
+                    hostBody: marsBody,
+                    latDeg: -4.6,
+                    lonDeg: 137.4,
+                    style: 'mars_rtg'
+                },
+                {
+                    id: 'opportunity',
+                    name: 'Opportunity Rover',
+                    type: 'Mars Rover (Meridiani)',
+                    realAU: 'Mars • 1.9°S',
+                    color: '#38bdf8',
+                    hostBody: marsBody,
+                    latDeg: -1.9,
+                    lonDeg: -5.5,
+                    style: 'mars_solar'
+                },
+                {
+                    id: 'spirit',
+                    name: 'Spirit Rover',
+                    type: 'Mars Rover (Gusev Crater)',
+                    realAU: 'Mars • 14.6°S',
+                    color: '#60a5fa',
+                    hostBody: marsBody,
+                    latDeg: -14.6,
+                    lonDeg: 175.5,
+                    style: 'mars_solar'
+                },
+                {
+                    id: 'zhurong',
+                    name: 'Zhurong Rover',
+                    type: 'Mars Rover (Utopia Planitia)',
+                    realAU: 'Mars • 25.1°N',
+                    color: '#f43f5e',
+                    hostBody: marsBody,
+                    latDeg: 25.1,
+                    lonDeg: 109.9,
+                    style: 'mars_solar'
+                },
+
+                // Moon Rovers (Moon radius = 0.68)
+                {
+                    id: 'apollo15',
+                    name: 'Apollo 15 LRV',
+                    type: 'Lunar Rover (Hadley Rille)',
+                    realAU: 'Moon • 26.1°N',
+                    color: '#fbbf24',
+                    hostBody: moonBody,
+                    latDeg: 26.1,
+                    lonDeg: 3.6,
+                    style: 'apollo'
+                },
+                {
+                    id: 'apollo16',
+                    name: 'Apollo 16 LRV',
+                    type: 'Lunar Rover (Descartes)',
+                    realAU: 'Moon • 8.9°S',
+                    color: '#f59e0b',
+                    hostBody: moonBody,
+                    latDeg: -8.9,
+                    lonDeg: 15.5,
+                    style: 'apollo'
+                },
+                {
+                    id: 'apollo17',
+                    name: 'Apollo 17 LRV',
+                    type: 'Lunar Rover (Taurus-Littrow)',
+                    realAU: 'Moon • 20.2°N',
+                    color: '#fcd34d',
+                    hostBody: moonBody,
+                    latDeg: 20.2,
+                    lonDeg: 30.8,
+                    style: 'apollo'
+                },
+                {
+                    id: 'yutu2',
+                    name: 'Yutu-2 Rover',
+                    type: 'Lunar Rover (Far Side)',
+                    realAU: 'Moon • 45.5°S',
+                    color: '#38bdf8',
+                    hostBody: moonBody,
+                    latDeg: -45.5,
+                    lonDeg: 177.6,
+                    style: 'yutu'
+                },
+                {
+                    id: 'lunokhod1',
+                    name: 'Lunokhod 1',
+                    type: 'Lunar Rover (Mare Imbrium)',
+                    realAU: 'Moon • 38.3°N',
+                    color: '#34d399',
+                    hostBody: moonBody,
+                    latDeg: 38.3,
+                    lonDeg: -35.0,
+                    style: 'lunokhod'
+                }
+            ];
+
+            surfaceRovers.forEach((rData) => {
+                const host = rData.hostBody;
+                const lat = THREE.MathUtils.degToRad(rData.latDeg);
+                const lon = THREE.MathUtils.degToRad(rData.lonDeg);
+
+                // Spherical coordinates on host surface
+                const surfaceNormal = new THREE.Vector3(
+                    Math.cos(lat) * Math.cos(lon),
+                    Math.sin(lat),
+                    Math.cos(lat) * Math.sin(lon)
+                ).normalize();
+
+                const roverAnchor = new THREE.Group();
+                roverAnchor.position.copy(surfaceNormal).multiplyScalar(host.radius);
+                // Align local +Y axis with outward surface normal so wheels sit right on the terrain
+                roverAnchor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), surfaceNormal);
+
+                // Attach directly to host.mesh so the rover rotates along with the planet/moon's spin!
+                host.mesh.add(roverAnchor);
+
+                const roverModel = createSurfaceRoverModel(rData.style);
+                // Grossly exaggerate scale relative to host globe so rover silhouette is visible from space
+                const roverScale = host.id === 'mars' ? 1.45 : 0.92;
+                roverModel.scale.setScalar(roverScale);
+                roverAnchor.add(roverModel);
+
+                const label = createLabelSprite(rData.name, true);
+                label.position.set(0, 0.36 * roverScale, 0);
+                label.scale.set(1.65, 0.42, 1);
+                roverAnchor.add(label);
+                labelSprites.push(label);
+
+                registerInteractiveGroup(roverModel, rData.id);
+
+                const runtimeRover = {
+                    id: rData.id,
+                    name: rData.name,
+                    type: rData.type,
+                    realAU: rData.realAU,
+                    color: rData.color,
+                    radius: 0.28,
+                    distance: host.distance,
+                    isMoon: host.isMoon,
+                    isSpacecraft: false,
+                    isRover: true,
+                    parentBody: host,
+                    container: roverAnchor,
+                    mesh: roverModel,
+                    label: label
+                };
+
+                celestialRegistry.set(rData.id, runtimeRover);
+                directoryBuckets.rovers.push(runtimeRover);
+            });
+        }
+
+        function renderCategorizedDirectory() {
+            const directoryEl = document.getElementById('body-directory');
+            directoryEl.innerHTML = '';
+
+            const sections = [
+                { title: 'Sun & Planets', items: directoryBuckets.planets, badge: 'Planet' },
+                { title: 'Major Moons', items: directoryBuckets.moons, badge: 'Moon' },
+                { title: 'Earth Orbit & Lagrange', items: directoryBuckets.earth_lagrange, badge: 'Craft' },
+                { title: 'Deep Space Probes', items: directoryBuckets.deep_space, badge: 'Probe' },
+                { title: 'Surface Rovers', items: directoryBuckets.rovers, badge: 'Rover' }
+            ];
+
+            sections.forEach((sec) => {
+                const header = document.createElement('div');
+                header.className = 'text-[10px] font-bold uppercase tracking-wider text-sky-400/90 pt-2 pb-1 px-1 border-b border-slate-800/80';
+                header.textContent = sec.title;
+                directoryEl.appendChild(header);
+
+                sec.items.forEach((body) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between transition cursor-pointer text-slate-200 hover:bg-sky-500/25 hover:text-white';
+                    btn.innerHTML = `
+                        <span class="flex items-center gap-2 truncate">
+                            <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${body.color}"></span>
+                            <span class="truncate">${body.name}</span>
+                        </span>
+                        <span class="text-[9px] text-slate-400 mono ml-1 flex-shrink-0">${body.realAU}</span>
+                    `;
+                    btn.addEventListener('click', () => initiateHohmannTransfer(body.id));
+                    directoryEl.appendChild(btn);
+                });
+            });
         }
 
         buildSolarSystem();
+        buildSpacecraftAndRovers();
+        renderCategorizedDirectory();
 
         // ============================================================================
         // 6. HOHMANN TRANSFER ORBIT ENGINE (Keplerian Mechanics & Visual Trajectory)
@@ -1154,6 +2155,12 @@
         }
 
         function computeVantageOffset(body) {
+            if (body.isRover) {
+                return new THREE.Vector3(0.85, 0.55, 0.85);
+            }
+            if (body.isSpacecraft) {
+                return new THREE.Vector3(1.15, 0.65, 1.15);
+            }
             const dist = Math.max(3.4, body.radius * 3.1 + (body.rings ? 3.5 : 0));
             return new THREE.Vector3(dist * 0.72, dist * 0.42, dist * 0.72);
         }
@@ -1168,40 +2175,43 @@
             const playerWorldPos = new THREE.Vector3();
             playerRig.getWorldPosition(playerWorldPos);
 
-            // Check if both current body and target body are moons of the SAME planet
+            // Check if both current body and target body share the same local parent planet (e.g. Earth <-> ISS/Moon, or Mars <-> Rover)
             const currentBody = navState.currentBodyId ? celestialRegistry.get(navState.currentBodyId) : null;
+            const currentParent = currentBody ? (currentBody.parentBody || currentBody) : null;
+            const targetParent = targetBody.parentBody || targetBody;
+
             const sameParentPlanet = (
-                currentBody &&
-                targetBody.isMoon &&
-                ((currentBody.isMoon && currentBody.parentBody.id === targetBody.parentBody.id) ||
-                 (!currentBody.isMoon && currentBody.id === targetBody.parentBody.id))
+                currentParent &&
+                targetParent &&
+                currentParent.id === targetParent.id &&
+                currentParent.id !== 'sun' &&
+                (currentBody.id !== targetBody.id)
             );
 
             let centerWorldPos = new THREE.Vector3(0, 0, 0);
             let localCenterBodyId = null;
 
             if (sameParentPlanet) {
-                localCenterBodyId = targetBody.parentBody.id;
-                targetBody.parentBody.container.getWorldPosition(centerWorldPos);
+                localCenterBodyId = targetParent.id;
+                targetParent.container.getWorldPosition(centerWorldPos);
             }
 
             // Compute departure radial distance r1 and angle theta1 relative to centerWorldPos
             const relStart = playerWorldPos.clone().sub(centerWorldPos);
             let r1 = Math.hypot(relStart.x, relStart.z);
-            if (r1 < 1.5) r1 = 8.0; // Avoid singularity if departing from Sun center
+            if (r1 < 1.2) r1 = 2.5; // Avoid singularity if departing from center
             const theta1 = Math.atan2(relStart.z, relStart.x);
 
             // Compute target orbital radius r2 relative to centerWorldPos
+            const targetWorldNow = new THREE.Vector3();
+            targetBody.container.getWorldPosition(targetWorldNow);
             let r2;
             if (localCenterBodyId) {
-                r2 = targetBody.distance;
-            } else if (targetBody.isMoon) {
-                // Interplanetary transfer to a moon: target's parent heliocentric radius + moon offset
-                r2 = targetBody.parentBody.distance + targetBody.distance * 0.35;
+                r2 = Math.max(1.4, targetWorldNow.clone().sub(centerWorldPos).length());
             } else if (targetBody.id === 'sun') {
                 r2 = 12.5; // Safe solar parking orbit
             } else {
-                r2 = targetBody.distance;
+                r2 = Math.max(4.0, Math.hypot(targetWorldNow.x, targetWorldNow.z));
             }
 
             // Classical Hohmann transfer sweeps 180 degrees (PI radians) from periapsis to apoapsis (or vice versa)
@@ -1590,7 +2600,10 @@
             const simDt = dt * timeWarp;
 
             celestialRegistry.forEach((body) => {
-                // Axial rotation
+                // Skip spacecraft/rovers in main planet/moon loop (handled by custom loops)
+                if (body.isSpacecraft || body.isRover) return;
+
+                // Axial rotation (also rotates surface-mounted rovers on Mars & Moon!)
                 body.mesh.rotation.y += body.rotationSpeed * simDt;
 
                 // Orbital revolution
@@ -1603,6 +2616,29 @@
                     );
                 }
             });
+
+            // Update Earth-orbiting spacecraft (ISS, Space Shuttle, Soyuz)
+            customAnimatedOrbits.forEach((craft) => {
+                craft.angle += craft.orbitalSpeed * simDt;
+                craft.container.position.set(
+                    Math.cos(craft.angle) * craft.distance,
+                    0,
+                    Math.sin(craft.angle) * craft.distance
+                );
+                // Orient spacecraft nose along prograde velocity tangent
+                const nextAngle = craft.angle + 0.05;
+                craft.mesh.lookAt(
+                    craft.container.parent.localToWorld(
+                        new THREE.Vector3(Math.cos(nextAngle) * craft.distance, 0, Math.sin(nextAngle) * craft.distance)
+                    )
+                );
+            });
+
+            // Update Sun-Earth L1 & L2 Halo Observatories
+            lagrangeUpdates.forEach((fn) => fn(simDt));
+
+            // Update Voyager 1 & 2 Deep Space Probes
+            probeUpdates.forEach((fn) => fn(simDt));
         }
 
         function updateNavigationAndCamera(dt) {
@@ -1726,7 +2762,9 @@
                     document.getElementById('tt-name').textContent = body.name;
                     document.getElementById('tt-type').textContent = body.type;
                     document.getElementById('tt-dist').textContent = body.realAU;
-                    document.getElementById('tt-moons').textContent = body.isMoon ? 'N/A' : (body.moons ? body.moons.length : 0);
+                    document.getElementById('tt-moons').textContent = (body.isMoon || body.isSpacecraft || body.isRover)
+                        ? 'N/A'
+                        : (body.moons ? body.moons.length : 0);
 
                     const parentRow = document.getElementById('tt-parent-row');
                     if (body.isMoon && body.parentBody) {
