@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyHook VR — WebXR Tower Crane Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom subtle scrollbars for instructions */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.5);
+            border-radius: 3px;
+        }
+    </style>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="text-slate-100">
+
+    <!-- Desktop Overlay UI (Hidden automatically in VR) -->
+    <div id="ui-overlay" class="fixed inset-0 pointer-events-none flex flex-col justify-between p-4 sm:p-6 z-10">
+        
+        <!-- Top Header & Telemetry Bar -->
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <!-- Brand & Mission Banner -->
+            <div class="bg-slate-900/85 backdrop-blur-md border border-amber-500/30 rounded-2xl p-4 shadow-2xl pointer-events-auto max-w-md">
+                <div class="flex items-center justify-between gap-3 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"></span>
+                        <h1 class="text-lg font-extrabold tracking-tight text-amber-400">SKYHOOK <span class="text-white">CRANE VR</span></h1>
+                    </div>
+                    <span id="mission-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">
+                        JOB 1 / 4
+                    </span>
+                </div>
+                <p id="mission-title" class="text-sm font-semibold text-white">Steel I-Beam Bundle → East Tower Deck</p>
+                <p id="mission-desc" class="text-xs text-slate-300 mt-1">Lower the hook onto the glowing pickup zone, latch the payload, and place it gently on the rooftop target.</p>
+                
+                <!-- Progress & Score -->
+                <div class="mt-3 pt-3 border-t border-slate-700/80 flex items-center justify-between text-xs mono">
+                    <div>
+                        <span class="text-slate-400">SCORE:</span>
+                        <span id="hud-score" class="text-emerald-400 font-bold ml-1">0</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400">TIME:</span>
+                        <span id="hud-timer" class="text-slate-200 font-bold ml-1">00:00</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400">SWING:</span>
+                        <span id="hud-swing" class="text-sky-400 font-bold ml-1">0.0°</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Telemetry & Quick Controls -->
+            <div class="flex flex-col items-end gap-2 pointer-events-auto">
+                <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 shadow-xl flex flex-wrap gap-4 text-xs mono">
+                    <div>
+                        <div class="text-slate-400 text-[10px]">SLEW ANGLE</div>
+                        <div id="hud-angle" class="text-amber-400 font-bold text-sm">0.0°</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400 text-[10px]">TROLLEY RAD</div>
+                        <div id="hud-trolley" class="text-sky-400 font-bold text-sm">24.0m</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400 text-[10px]">HOOK ALT</div>
+                        <div id="hud-hook" class="text-emerald-400 font-bold text-sm">42.0m</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400 text-[10px]">WIND GUST</div>
+                        <div id="hud-wind" class="text-rose-400 font-bold text-sm">12 kt NW</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400 text-[10px]">BOOM FLEX</div>
+                        <div id="hud-flex" class="text-purple-400 font-bold text-sm">0.18m</div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap gap-2">
+                    <button id="btn-audio" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200 transition shadow-lg flex items-center gap-1.5">
+                        <span id="audio-icon">🔇</span> <span id="audio-label">Enable Audio</span>
+                    </button>
+                    <button id="btn-wind" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-sky-300 transition shadow-lg">
+                        🌬️ Wind: Normal
+                    </button>
+                    <button id="btn-camera" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-amber-300 transition shadow-lg">
+                        🎥 Cam: Cabin Seat
+                    </button>
+                    <button id="btn-reset" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-rose-900/80 border border-slate-600 text-xs font-semibold text-rose-300 transition shadow-lg">
+                        ↺ Reset Load
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Status Notification Toast -->
+        <div id="toast-container" class="self-center my-auto pointer-events-none transition-all duration-300 opacity-0 transform scale-95">
+            <div id="toast-box" class="bg-slate-900/95 border-2 border-amber-400 rounded-2xl px-6 py-4 shadow-2xl text-center">
+                <div id="toast-title" class="text-lg font-extrabold text-amber-400 tracking-wide">LOAD LATCHED!</div>
+                <div id="toast-sub" class="text-xs text-slate-300 mt-1">Transport carefully to the highlighted target zone</div>
+            </div>
+        </div>
+
+        <!-- Bottom Bar: Controls Guide & VR Launch Button -->
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <!-- Controls Legend -->
+            <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 shadow-xl pointer-events-auto text-xs">
+                <div class="font-bold text-amber-400 mb-1.5 flex items-center gap-2">
+                    <span>🎮 CONTROLS (WebXR & Desktop)</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-slate-300">
+                    <div><span class="text-amber-300 font-semibold mono">[A/D or ←/→]</span> Left Stick X: Rotate Boom</div>
+                    <div><span class="text-amber-300 font-semibold mono">[W/S or ↑/↓]</span> Left Stick Y: Trolley In/Out</div>
+                    <div><span class="text-sky-300 font-semibold mono">[R/F or Q/E]</span> Right Stick Y: Hoist Up/Down</div>
+                    <div><span class="text-emerald-300 font-semibold mono">[SPACE]</span> Trigger / Auto-Latch Hook</div>
+                    <div class="sm:col-span-2 text-slate-400 text-[11px] mt-0.5">
+                        🖱️ Drag mouse to look around cabin • Scroll to zoom • Touch/Swipe supported on mobile
+                    </div>
+                </div>
+            </div>
+
+            <!-- WebXR Enter VR Button Container -->
+            <div id="vr-button-wrapper" class="pointer-events-auto flex items-center gap-3">
+                <button id="btn-enter-vr" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold text-sm shadow-xl shadow-amber-500/25 transition transform hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12c0-2.485 2.099-4.5 4.688-4.5h10.124c2.59 0 4.688 2.015 4.688 4.5v3.75c0 1.243-1.007 2.25-2.25 2.25h-3.197a2.25 2.25 0 01-1.912-1.068l-.792-1.287a1.125 1.125 0 00-1.918 0l-.792 1.287a2.25 2.25 0 01-1.912 1.068H4.5A2.25 2.25 0 012.25 15.75V12z" />
+                    </svg>
+                    <span id="vr-btn-text">ENTER WEBXR VR</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile / Touch Virtual Joysticks Overlay (Visible on touch devices or small screens) -->
+    <div id="touch-controls" class="fixed bottom-28 inset-x-4 flex justify-between pointer-events-none sm:hidden z-20">
+        <div id="touch-left-pad" class="w-28 h-28 rounded-full bg-slate-900/70 border-2 border-amber-500/50 pointer-events-auto flex items-center justify-center relative touch-none">
+            <div id="touch-left-knob" class="w-10 h-10 rounded-full bg-amber-500/80 shadow-lg pointer-events-none"></div>
+            <span class="absolute -top-5 text-[10px] font-bold text-amber-300 mono">BOOM / TROLLEY</span>
+        </div>
+        <button id="touch-latch-btn" class="self-end px-4 py-3 rounded-2xl bg-emerald-600/90 border border-emerald-400 text-xs font-bold text-white pointer-events-auto shadow-lg">
+            LATCH
+        </button>
+        <div id="touch-right-pad" class="w-28 h-28 rounded-full bg-slate-900/70 border-2 border-sky-500/50 pointer-events-auto flex items-center justify-center relative touch-none">
+            <div id="touch-right-knob" class="w-10 h-10 rounded-full bg-sky-500/80 shadow-lg pointer-events-none"></div>
+            <span class="absolute -top-5 text-[10px] font-bold text-sky-300 mono">HOIST UP/DN</span>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * SKYHOOK VR — WebXR Tower Crane Simulator
+     * Complete single-file Three.js + WebXR + Procedural Physics + Web Audio implementation.
+     */
+
+    // =========================================================================
+    // 1. PROCEDURAL SOUND ENGINE (Web Audio API — Zero External Files)
+    // =========================================================================
+    class CraneAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.enabled = false;
+            this.motorOsc = null;
+            this.motorGain = null;
+            this.winchOsc = null;
+            this.winchGain = null;
+            this.windGain = null;
+            this.windFilter = null;
+        }
+
+        init() {
+            if (this.ctx) {
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                this.enabled = true;
+                return;
+            }
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+            this.enabled = true;
+
+            // 1. Slewing Electric Motor Hum
+            this.motorOsc = this.ctx.createOscillator();
+            this.motorOsc.type = 'sawtooth';
+            this.motorOsc.frequency.value = 55;
+            const motorFilter = this.ctx.createBiquadFilter();
+            motorFilter.type = 'lowpass';
+            motorFilter.frequency.value = 180;
+            this.motorGain = this.ctx.createGain();
+            this.motorGain.gain.value = 0.0;
+            this.motorOsc.connect(motorFilter);
+            motorFilter.connect(this.motorGain);
+            this.motorGain.connect(this.ctx.destination);
+            this.motorOsc.start();
+
+            // 2. Cable Winch / Trolley Whir
+            this.winchOsc = this.ctx.createOscillator();
+            this.winchOsc.type = 'triangle';
+            this.winchOsc.frequency.value = 110;
+            this.winchGain = this.ctx.createGain();
+            this.winchGain.gain.value = 0.0;
+            this.winchOsc.connect(this.winchGain);
+            this.winchGain.connect(this.ctx.destination);
+            this.winchOsc.start();
+
+            // 3. High-Altitude Wind Noise Generator
+            const bufferSize = this.ctx.sampleRate * 2;
+            const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = Math.random() * 2 - 1;
+            }
+            const whiteNoise = this.ctx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+            whiteNoise.loop = true;
+
+            this.windFilter = this.ctx.createBiquadFilter();
+            this.windFilter.type = 'bandpass';
+            this.windFilter.frequency.value = 320;
+            this.windFilter.Q.value = 1.8;
+
+            this.windGain = this.ctx.createGain();
+            this.windGain.gain.value = 0.03;
+
+            whiteNoise.connect(this.windFilter);
+            this.windFilter.connect(this.windGain);
+            this.windGain.connect(this.ctx.destination);
+            whiteNoise.start();
+        }
+
+        toggle() {
+            if (!this.enabled) {
+                this.init();
+            } else {
+                this.enabled = !this.enabled;
+                if (!this.enabled && this.ctx) {
+                    this.motorGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+                    this.winchGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+                    this.windGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+                }
+            }
+            return this.enabled;
+        }
+
+        update(slewRate, trolleyRate, hoistRate, windSpeed) {
+            if (!this.enabled || !this.ctx) return;
+            const now = this.ctx.currentTime;
+
+            // Slew motor pitch & volume
+            const slewMag = Math.min(1, Math.abs(slewRate) * 2.5);
+            this.motorOsc.frequency.setTargetAtTime(52 + slewMag * 48, now, 0.08);
+            this.motorGain.gain.setTargetAtTime(slewMag * 0.06, now, 0.08);
+
+            // Winch & Trolley pitch & volume
+            const hoistMag = Math.min(1, (Math.abs(hoistRate) + Math.abs(trolleyRate)) * 0.25);
+            this.winchOsc.frequency.setTargetAtTime(95 + hoistMag * 120, now, 0.08);
+            this.winchGain.gain.setTargetAtTime(hoistMag * 0.045, now, 0.08);
+
+            // Wind ambience
+            const windNorm = Math.min(1, windSpeed / 25);
+            this.windFilter.frequency.setTargetAtTime(220 + windNorm * 450, now, 0.2);
+            this.windGain.gain.setTargetAtTime(0.015 + windNorm * 0.06, now, 0.2);
+        }
+
+        playLatchSound(attached) {
+            if (!this.enabled || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(attached ? 330 : 520, now);
+            osc.frequency.exponentialRampToValueAtTime(attached ? 660 : 260, now + 0.16);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+        }
+
+        playSuccessChime() {
+            if (!this.enabled || !this.ctx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, idx) => {
+                const now = this.ctx.currentTime + idx * 0.09;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.46);
+            });
+        }
+    }
+
+    // =========================================================================
+    // 2. MAIN SIMULATION & WEBXR ENGINE
+    // =========================================================================
+    class TowerCraneSimulator {
+        constructor() {
+            this.audio = new CraneAudioEngine();
+
+            // Core Three.js components
+            this.scene = null;
+            this.camera = null;
+            this.renderer = null;
+            this.clock = new THREE.Clock();
+
+            // Crane Structural Hierarchy
+            this.craneBaseGroup = new THREE.Group();
+            this.slewingGroup = new THREE.Group(); // Rotates around Y (cabin, apex, counter-jib, boom root)
+            this.cabinGroup = new THREE.Group();
+            this.playerRig = new THREE.Group(); // Holds camera + VR controllers inside the cabin
+
+            // Segmented Boom for real-time dynamic flex deformation
+            this.boomSegments = [];
+            this.numBoomSegments = 14;
+            this.boomLength = 56; // 56 meters long jib
+            this.towerHeight = 58; // 58 meters high mast
+            this.pendantLines = [];
+
+            // Movable Trolley, Hook & Payload
+            this.trolleyGroup = new THREE.Group();
+            this.hookBlockGroup = new THREE.Group();
+            this.hoistCableMesh = null;
+            this.slingLines = [];
+
+            // Cabin Interactive Controls & Diegetic HUD
+            this.leftStickMesh = null;
+            this.rightStickMesh = null;
+            this.cockpitCanvas = null;
+            this.cockpitCtx = null;
+            this.cockpitTexture = null;
+
+            // WebXR Controllers
+            this.controller1 = null;
+            this.controller2 = null;
+            this.xrSession = null;
+
+            // Crane Mechanical & Physics State
+            this.state = {
+                boomAngle: 0.35,           // radians
+                boomAngularVel: 0,         // rad/s
+                trolleyPos: 24.0,          // meters along boom (8m to 52m)
+                trolleyVel: 0,             // m/s
+                cableLength: 18.0,         // meters below trolley (3m to 54m)
+                cableVel: 0,               // m/s
+
+                // Boom flex elastic state (vertical & lateral deflection at tip)
+                boomTipDeflectY: 0,
+                boomTipVelY: 0,
+                boomTipDeflectZ: 0,
+                boomTipVelZ: 0,
+
+                // 3D Spherical Pendulum angles (thetaX = radial swing, thetaZ = tangential swing)
+                swingRadialAngle: 0,
+                swingRadialVel: 0,
+                swingTangentialAngle: 0,
+                swingTangentialVel: 0,
+
+                // Environment Wind
+                windMode: 1,               // 0: Calm, 1: Normal, 2: Gusty Storm
+                windSpeed: 6.5,            // m/s
+                windAngle: 0.8,            // radians
+                windGustPhase: 0,
+
+                // Input State (-1 to 1)
+                inputSlew: 0,
+                inputTrolley: 0,
+                inputHoist: 0,
+                latchPressed: false,
+
+                // Camera Mode (0: Cabin Operator Seat, 1: Trolley/Hook Cam, 2: External Overview)
+                camMode: 0,
+                lookYaw: 0,
+                lookPitch: -0.18,
+                isDragging: false,
+                prevMouse: { x: 0, y: 0 },
+
+                // Gameplay & Missions
+                currentMissionIdx: 0,
+                score: 0,
+                elapsedTime: 0,
+                attachedPayload: null,
+                hoverTimer: 0
+            };
+
+            this.keys = {};
+            this.missions = [];
+            this.payloads = [];
+            this.targetZones = [];
+            this.windFlags = [];
+            this.dustParticles = null;
+
+            this.initScene();
+            this.buildEnvironment();
+            this.buildTowerCrane();
+            this.buildCabinAndHUD();
+            this.setupMissions();
+            this.setupWebXR();
+            this.setupInputListeners();
+
+            // Start main loop
+            this.renderer.setAnimationLoop(this.render.bind(this));
+        }
+
+        // ---------------------------------------------------------------------
+        // SCENE, RENDERER & LIGHTING
+        // ---------------------------------------------------------------------
+        initScene() {
+            this.scene = new THREE.Scene();
+            this.scene.background = new THREE.Color(0x87b5d9);
+            this.scene.fog = new THREE.FogExp2(0x9ec4e2, 0.0022);
+
+            this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+            this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            this.renderer.shadowMap.enabled = true;
+            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            this.renderer.xr.enabled = true;
+            document.body.appendChild(this.renderer.domElement);
+
+            // Three-point + Hemisphere Daylight Lighting
+            const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x475569, 0.85);
+            hemiLight.position.set(0, 120, 0);
+            this.scene.add(hemiLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.35);
+            sunLight.position.set(85, 140, 65);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 320;
+            const d = 85;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            this.scene.add(sunLight);
+
+            // Subtle warm bounce light from city ground
+            const bounceLight = new THREE.DirectionalLight(0xf59e0b, 0.25);
+            bounceLight.position.set(-50, 10, -40);
+            this.scene.add(bounceLight);
+        }
+
+        // ---------------------------------------------------------------------
+        // CONSTRUCTION SITE & CITY SKYLINE ENVIRONMENT
+        // ---------------------------------------------------------------------
+        buildEnvironment() {
+            // Ground Asphalt & Construction Yard
+            const groundGeo = new THREE.PlaneGeometry(600, 600);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            this.scene.add(ground);
+
+            // Construction Dirt Pad around the crane
+            const padGeo = new THREE.CircleGeometry(75, 48);
+            const padMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95 });
+            const pad = new THREE.Mesh(padGeo, padMat);
+            pad.rotation.x = -Math.PI / 2;
+            pad.position.y = 0.03;
+            pad.receiveShadow = true;
+            this.scene.add(pad);
+
+            // Access Roads & Grid Markings
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+            const road1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 400), roadMat);
+            road1.rotation.x = -Math.PI / 2;
+            road1.position.set(-48, 0.05, 0);
+            road1.receiveShadow = true;
+            this.scene.add(road1);
+
+            const road2 = new THREE.Mesh(new THREE.PlaneGeometry(400, 14), roadMat);
+            road2.rotation.x = -Math.PI / 2;
+            road2.position.set(0, 0.05, 52);
+            road2.receiveShadow = true;
+            this.scene.add(road2);
+
+            // Flatbed Delivery Truck (Pickup Staging Area)
+            this.buildFlatbedTruck(new THREE.Vector3(24, 0, 18), 0.35);
+
+            // Under-Construction High-Rise Building Frameworks (Drop Targets)
+            this.buildConstructionTower(new THREE.Vector3(32, 0, -18), 22, 26, 22); // East Tower (26m high)
+            this.buildConstructionTower(new THREE.Vector3(-26, 0, -28), 20, 38, 20); // North-West Tower (38m high)
+            this.buildConstructionTower(new THREE.Vector3(-34, 0, 22), 18, 16, 18); // South-West Mezzanine (16m high)
+
+            // Surrounding City Skyline Buildings
+            const cityMat1 = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.3 });
+            const cityMat2 = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.2 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.8 });
+
+            const cityBlocks = [
+                [-95, -90, 28, 75, 28, cityMat1],
+                [-55, -110, 32, 95, 26, glassMat],
+                [15, -115, 36, 110, 30, cityMat2],
+                [85, -95, 30, 82, 32, glassMat],
+                [110, -25, 28, 68, 34, cityMat1],
+                [105, 55, 34, 90, 28, cityMat2],
+                [55, 115, 30, 65, 30, glassMat],
+                [-35, 115, 35, 85, 28, cityMat1],
+                [-105, 75, 28, 72, 32, glassMat],
+                [-115, -15, 26, 60, 26, cityMat2]
+            ];
+
+            cityBlocks.forEach(([x, z, w, h, d, mat]) => {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                b.position.set(x, h / 2, z);
+                b.castShadow = true;
+                b.receiveShadow = true;
+                this.scene.add(b);
+            });
+
+            // Wind Socks / Flags on Construction Towers to visualize wind vector
+            this.createWindIndicator(new THREE.Vector3(41, 27.5, -9));
+            this.createWindIndicator(new THREE.Vector3(-17, 39.5, -19));
+
+            // Floating Atmospheric Dust Motes for depth & wind motion perception
+            const dustCount = 350;
+            const dustGeo = new THREE.BufferGeometry();
+            const dustPos = new Float32Array(dustCount * 3);
+            for (let i = 0; i < dustCount; i++) {
+                dustPos[i * 3] = (Math.random() - 0.5) * 140;
+                dustPos[i * 3 + 1] = 2 + Math.random() * 75;
+                dustPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+            }
+            dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+            const dustMat = new THREE.PointsMaterial({ color: 0xfef3c7, size: 0.25, transparent: true, opacity: 0.45 });
+            this.dustParticles = new THREE.Points(dustGeo, dustMat);
+            this.scene.add(this.dustParticles);
+        }
+
+        buildFlatbedTruck(pos, rotY) {
+            const truck = new THREE.Group();
+            truck.position.copy(pos);
+            truck.rotation.y = rotY;
+
+            const cabMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 });
+            const bedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+
+            // Flatbed
+            const bed = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.4, 11), bedMat);
+            bed.position.set(0, 1.3, 0);
+            bed.castShadow = true;
+            bed.receiveShadow = true;
+            truck.add(bed);
+
+            // Cab
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 2.8), cabMat);
+            cab.position.set(0, 2.3, 6.6);
+            cab.castShadow = true;
+            truck.add(cab);
+
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.5, 16);
+            wheelGeo.rotateZ(Math.PI / 2);
+            [[-1.6, 6.6], [1.6, 6.6], [-1.6, -2.5], [1.6, -2.5], [-1.6, -4.2], [1.6, -4.2]].forEach(([wx, wz]) => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(wx, 0.65, wz);
+                truck.add(w);
+            });
+
+            this.scene.add(truck);
+        }
+
+        buildConstructionTower(pos, width, height, depth) {
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+            const rebarMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.6, metalness: 0.5 });
+            const safetyMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+
+            const floors = Math.floor(height / 4.5);
+            const floorH = height / floors;
+
+            for (let f = 0; f <= floors; f++) {
+                const y = f * floorH;
+                // Concrete slab
+                const slab = new THREE.Mesh(new THREE.BoxGeometry(width, 0.45, depth), concreteMat);
+                slab.position.y = y;
+                slab.castShadow = true;
+                slab.receiveShadow = true;
+                group.add(slab);
+
+                // Orange safety perimeter rail on top deck
+                if (f === floors) {
+                    const rail1 = new THREE.Mesh(new THREE.BoxGeometry(width, 0.15, 0.15), safetyMat);
+                    rail1.position.set(0, y + 1.1, depth / 2 - 0.1);
+                    group.add(rail1);
+                    const rail2 = rail1.clone();
+                    rail2.position.z = -depth / 2 + 0.1;
+                    group.add(rail2);
+                }
+
+                // Vertical support columns
+                if (f < floors) {
+                    const colGeo = new THREE.BoxGeometry(0.7, floorH, 0.7);
+                    for (let cx of [-width / 2 + 0.6, 0, width / 2 - 0.6]) {
+                        for (let cz of [-depth / 2 + 0.6, 0, depth / 2 - 0.6]) {
+                            const col = new THREE.Mesh(colGeo, concreteMat);
+                            col.position.set(cx, y + floorH / 2, cz);
+                            col.castShadow = true;
+                            group.add(col);
+                        }
+                    }
+                }
+            }
+
+            // Exposed rebar bundles at rooftop corners
+            for (let rx of [-width / 2 + 0.6, width / 2 - 0.6]) {
+                for (let rz of [-depth / 2 + 0.6, depth / 2 - 0.6]) {
+                    const rebar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.8, 8), rebarMat);
+                    rebar.position.set(rx, height + 0.9, rz);
+                    group.add(rebar);
+                }
+            }
+
+            this.scene.add(group);
+        }
+
+        createWindIndicator(pos) {
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+            );
+            pole.position.copy(pos);
+            this.scene.add(pole);
+
+            const sockGeo = new THREE.ConeGeometry(0.35, 2.2, 12, 1, true);
+            sockGeo.rotateX(Math.PI / 2);
+            sockGeo.translate(0, 0, 1.1);
+            const sockMat = new THREE.MeshStandardMaterial({
+                color: 0xf97316,
+                side: THREE.DoubleSide,
+                roughness: 0.6
+            });
+            const sock = new THREE.Mesh(sockGeo, sockMat);
+            sock.position.set(pos.x, pos.y + 1.5, pos.z);
+            this.scene.add(sock);
+            this.windFlags.push(sock);
+        }
+
+        // ---------------------------------------------------------------------
+        // TOWER CRANE ARCHITECTURE (Mast, Slewing Ring, Jib, Counter-Jib, Trolley)
+        // ---------------------------------------------------------------------
+        buildTowerCrane() {
+            const craneYellow = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.25 });
+            const craneOrange = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5, metalness: 0.25 });
+            const darkSteel = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.6 });
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
+
+            // 1. Concrete Foundation Block
+            const baseBlock = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, 7), concreteMat);
+            baseBlock.position.y = 1.1;
+            baseBlock.castShadow = true;
+            baseBlock.receiveShadow = true;
+            this.craneBaseGroup.add(baseBlock);
+
+            // 2. Vertical Lattice Tower Mast (58m tall)
+            const mastWidth = 2.4;
+            const bayHeight = 3.0;
+            const numBays = Math.floor(this.towerHeight / bayHeight);
+
+            const chordGeo = new THREE.BoxGeometry(0.18, this.towerHeight, 0.18);
+            const halfW = mastWidth / 2;
+            [[-halfW, -halfW], [halfW, -halfW], [-halfW, halfW], [halfW, halfW]].forEach(([cx, cz]) => {
+                const chord = new THREE.Mesh(chordGeo, craneYellow);
+                chord.position.set(cx, this.towerHeight / 2, cz);
+                chord.castShadow = true;
+                this.craneBaseGroup.add(chord);
+            });
+
+            // Horizontal & Diagonal Lattice Bracing along Mast
+            const horizGeo = new THREE.BoxGeometry(mastWidth, 0.1, 0.1);
+            const diagLen = Math.hypot(mastWidth, bayHeight);
+            const diagGeo = new THREE.BoxGeometry(diagLen, 0.08, 0.08);
+            const diagAngle = Math.atan2(bayHeight, mastWidth);
+
+            for (let i = 0; i < numBays; i++) {
+                const y = i * bayHeight;
+                // Horizontal struts
+                const h1 = new THREE.Mesh(horizGeo, craneYellow);
+                h1.position.set(0, y, halfW);
+                const h2 = h1.clone();
+                h2.position.z = -halfW;
+                const h3 = h1.clone();
+                h3.rotation.y = Math.PI / 2;
+                h3.position.set(halfW, y, 0);
+                const h4 = h3.clone();
+                h4.position.x = -halfW;
+                this.craneBaseGroup.add(h1, h2, h3, h4);
+
+                // Diagonal struts
+                const d1 = new THREE.Mesh(diagGeo, craneYellow);
+                d1.position.set(0, y + bayHeight / 2, halfW);
+                d1.rotation.z = (i % 2 === 0 ? 1 : -1) * diagAngle;
+                const d2 = d1.clone();
+                d2.position.z = -halfW;
+                d2.rotation.z = -d1.rotation.z;
+                this.craneBaseGroup.add(d1, d2);
+            }
+
+            this.scene.add(this.craneBaseGroup);
+
+            // 3. Slewing Ring & Upper Rotating Assembly
+            this.slewingGroup.position.set(0, this.towerHeight, 0);
+            this.scene.add(this.slewingGroup);
+
+            const slewRing = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.8, 24), darkSteel);
+            slewRing.position.y = 0.4;
+            this.slewingGroup.add(slewRing);
+
+            // Tower Top / Cathead Apex (A-frame peak above jib)
+            const apexHeight = 8.5;
+            const apexPeak = new THREE.Vector3(0, apexHeight, 0);
+            const apexMat = craneOrange;
+
+            [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach(([bx, bz]) => {
+                const start = new THREE.Vector3(bx, 0.8, bz);
+                const leg = this.createStrutBetween(start, apexPeak, 0.16, apexMat);
+                this.slewingGroup.add(leg);
+            });
+
+            // 4. Counter-Jib (Extends backward along -X, 16m long) + Concrete Counterweights
+            const counterLen = 16;
+            const counterJib = new THREE.Mesh(new THREE.BoxGeometry(counterLen, 0.5, 2.0), craneYellow);
+            counterJib.position.set(-counterLen / 2, 1.2, 0);
+            counterJib.castShadow = true;
+            this.slewingGroup.add(counterJib);
+
+            // Counterweight concrete blocks
+            for (let c = 0; c < 4; c++) {
+                const cw = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.4, 2.3), concreteMat);
+                cw.position.set(-counterLen + 1.2 + c * 1.25, 0.8, 0);
+                cw.castShadow = true;
+                this.slewingGroup.add(cw);
+            }
+
+            // Counter-Jib Pendant Tie-Rods
+            const pendantMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.3 });
+            this.slewingGroup.add(this.createStrutBetween(apexPeak, new THREE.Vector3(-counterLen + 1, 1.4, 0.8), 0.06, pendantMat));
+            this.slewingGroup.add(this.createStrutBetween(apexPeak, new THREE.Vector3(-counterLen + 1, 1.4, -0.8), 0.06, pendantMat));
+
+            // 5. Segmented Triangular Lattice Main Boom / Jib (Extends forward along +X, 56m)
+            const segLen = this.boomLength / this.numBoomSegments;
+            const boomBaseY = 1.2;
+
+            for (let i = 0; i < this.numBoomSegments; i++) {
+                const segGroup = new THREE.Group();
+                segGroup.position.set(i * segLen, boomBaseY, 0);
+
+                // Triangular truss cross-section (2 bottom chords, 1 top chord)
+                const bWidth = 1.4;
+                const bHeight = 1.6;
+
+                const bottomChord1 = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.12, 0.12), craneYellow);
+                bottomChord1.position.set(segLen / 2, 0, bWidth / 2);
+                bottomChord1.castShadow = true;
+
+                const bottomChord2 = bottomChord1.clone();
+                bottomChord2.position.z = -bWidth / 2;
+
+                const topChord = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.14, 0.14), craneOrange);
+                topChord.position.set(segLen / 2, bHeight, 0);
+                topChord.castShadow = true;
+
+                // Diagonal web struts inside segment
+                const sideDiag = this.createStrutBetween(
+                    new THREE.Vector3(0, 0, bWidth / 2),
+                    new THREE.Vector3(segLen, bHeight, 0),
+                    0.06,
+                    craneYellow
+                );
+                const sideDiag2 = this.createStrutBetween(
+                    new THREE.Vector3(0, 0, -bWidth / 2),
+                    new THREE.Vector3(segLen, bHeight, 0),
+                    0.06,
+                    craneYellow
+                );
+                const bottomCross = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, bWidth), craneYellow);
+                bottomCross.position.set(segLen, 0, 0);
+
+                segGroup.add(bottomChord1, bottomChord2, topChord, sideDiag, sideDiag2, bottomCross);
+                this.slewingGroup.add(segGroup);
+                this.boomSegments.push(segGroup);
+            }
+
+            // Dynamic Boom Suspension Pendant Cables (Updated every frame with boom flex)
+            const cableMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0 });
+            [24, 46].forEach(attachDist => {
+                const geo = new THREE.BufferGeometry().setFromPoints([apexPeak, new THREE.Vector3(attachDist, 2.8, 0)]);
+                const line = new THREE.Line(geo, cableMat);
+                this.slewingGroup.add(line);
+                this.pendantLines.push({ line, attachDist, apexPeak });
+            });
+
+            // 6. Movable Trolley Carriage (Rides along bottom chords of Boom)
+            const trolleyFrame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 1.7), craneOrange);
+            trolleyFrame.castShadow = true;
+            this.trolleyGroup.add(trolleyFrame);
+
+            // Trolley Rollers
+            const rollerGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.15, 12);
+            rollerGeo.rotateX(Math.PI / 2);
+            [[-0.6, 0.72], [0.6, 0.72], [-0.6, -0.72], [0.6, -0.72]].forEach(([rx, rz]) => {
+                const r = new THREE.Mesh(rollerGeo, darkSteel);
+                r.position.set(rx, 0.25, rz);
+                this.trolleyGroup.add(r);
+            });
+            this.slewingGroup.add(this.trolleyGroup);
+
+            // 7. Hoist Cable & Heavy Hook Block (In World Space for true 3D pendulum inertia)
+            const hoistGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 8);
+            hoistGeo.translate(0, -0.5, 0); // Pivot at top (trolley)
+            const hoistMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.2 });
+            this.hoistCableMesh = new THREE.Mesh(hoistGeo, hoistMat);
+            this.scene.add(this.hoistCableMesh);
+
+            // Hook Block Assembly
+            const sheaveHousing = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.0, 0.55), craneYellow);
+            sheaveHousing.castShadow = true;
+            this.hookBlockGroup.add(sheaveHousing);
+
+            // Hazard stripes accent on hook block
+            const stripeBox = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.25, 0.58), darkSteel);
+            stripeBox.position.y = -0.25;
+            this.hookBlockGroup.add(stripeBox);
+
+            // Curved Steel Hook
+            const hookTorus = new THREE.Mesh(
+                new THREE.TorusGeometry(0.32, 0.09, 10, 20, Math.PI * 1.45),
+                darkSteel
+            );
+            hookTorus.position.set(0, -0.82, 0);
+            hookTorus.rotation.z = Math.PI * 0.75;
+            this.hookBlockGroup.add(hookTorus);
+
+            // Proximity Beacon Ring around Hook (Lights up green when over payload/target)
+            this.hookBeacon = new THREE.Mesh(
+                new THREE.RingGeometry(0.55, 0.72, 24),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+            );
+            this.hookBeacon.rotation.x = -Math.PI / 2;
+            this.hookBeacon.position.y = -1.1;
+            this.hookBlockGroup.add(this.hookBeacon);
+
+            this.scene.add(this.hookBlockGroup);
+        }
+
+        createStrutBetween(p1, p2, thickness, material) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(thickness, len, thickness), material);
+            mesh.position.copy(p1).addScaledVector(dir, 0.5);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            return mesh;
+        }
+
+        // ---------------------------------------------------------------------
+        // OPERATOR CABIN INTERIOR, JOYSTICKS & DIEGETIC COCKPIT DISPLAY
+        // ---------------------------------------------------------------------
+        buildCabinAndHUD() {
+            // Position Cabin just below the horizontal jib (boom) and slewing ring,
+            // offset slightly to the right (+Z) so the operator has an unobstructed view
+            // straight down the boom (+X) and straight down at the ground!
+            this.cabinGroup.position.set(1.6, -1.6, 1.85);
+            this.slewingGroup.add(this.cabinGroup);
+
+            const cabFrameMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.3 });
+            const interiorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.16,
+                roughness: 0.1,
+                metalness: 0.1,
+                side: THREE.DoubleSide
+            });
+
+            // Cabin Dimensions: 2.2m long (X), 2.1m high (Y), 1.6m wide (Z)
+            const cL = 2.2, cH = 2.1, cW = 1.6;
+
+            // Solid Rear Wall & Floor (with front floor glass viewing window!)
+            const rearFloor = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, cW), interiorMat);
+            rearFloor.position.set(-0.45, -cH / 2, 0);
+            this.cabinGroup.add(rearFloor);
+
+            // Front Floor Glass Window (lets operator look straight down between their feet!)
+            const floorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.85, cW - 0.16), glassMat);
+            floorGlass.rotation.x = -Math.PI / 2;
+            floorGlass.position.set(0.62, -cH / 2 + 0.02, 0);
+            this.cabinGroup.add(floorGlass);
+
+            // Roof & Rear Wall
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(cL, 0.12, cW), cabFrameMat);
+            roof.position.set(0, cH / 2, 0);
+            this.cabinGroup.add(roof);
+
+            const rearWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, cH, cW), cabFrameMat);
+            rearWall.position.set(-cL / 2, 0, 0);
+            this.cabinGroup.add(rearWall);
+
+            // Corner Pillars (Slim for panoramic visibility)
+            const pillarGeo = new THREE.BoxGeometry(0.08, cH, 0.08);
+            [[cL / 2, cW / 2], [cL / 2, -cW / 2], [-cL / 2, cW / 2], [-cL / 2, -cW / 2]].forEach(([px, pz]) => {
+                const p = new THREE.Mesh(pillarGeo, cabFrameMat);
+                p.position.set(px, 0, pz);
+                this.cabinGroup.add(p);
+            });
+
+            // Slanted Front Windshield & Side Windows
+            const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(cW - 0.12, cH - 0.12), glassMat);
+            frontGlass.rotation.y = Math.PI / 2;
+            frontGlass.position.set(cL / 2, 0, 0);
+            this.cabinGroup.add(frontGlass);
+
+            const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(cL - 0.12, cH - 0.12), glassMat);
+            leftGlass.position.set(0, 0, -cW / 2);
+            this.cabinGroup.add(leftGlass);
+
+            const rightGlass = leftGlass.clone();
+            rightGlass.position.z = cW / 2;
+            this.cabinGroup.add(rightGlass);
+
+            // Operator Suspension Seat
+            const seatGroup = new THREE.Group();
+            seatGroup.position.set(-0.25, -cH / 2 + 0.1, 0);
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+            const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.54), seatMat);
+            cushion.position.y = 0.42;
+            const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.75, 0.52), seatMat);
+            backrest.position.set(-0.22, 0.82, 0);
+            backrest.rotation.z = 0.12;
+            const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.4, 12), interiorMat);
+            pedestal.position.y = 0.2;
+            seatGroup.add(cushion, backrest, pedestal);
+
+            // Left & Right Control Armrest Consoles + Animated Joysticks
+            const armMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.1, 0.16), armMat);
+            leftArm.position.set(0.08, 0.65, -0.36);
+            const rightArm = leftArm.clone();
+            rightArm.position.z = 0.36;
+            seatGroup.add(leftArm, rightArm);
+
+            // Left Joystick (Boom Slew X + Trolley Y)
+            this.leftStickMesh = this.createJoystickMesh();
+            this.leftStickMesh.position.set(0.32, 0.70, -0.36);
+            seatGroup.add(this.leftStickMesh);
+
+            // Right Joystick (Hoist Up/Down Y)
+            this.rightStickMesh = this.createJoystickMesh();
+            this.rightStickMesh.position.set(0.32, 0.70, 0.36);
+            seatGroup.add(this.rightStickMesh);
+
+            this.cabinGroup.add(seatGroup);
+
+            // Diegetic Cockpit Telemetry Monitor (Front-Left Pillar Mount — Readable in VR & Desktop)
+            this.cockpitCanvas = document.createElement('canvas');
+            this.cockpitCanvas.width = 512;
+            this.cockpitCanvas.height = 384;
+            this.cockpitCtx = this.cockpitCanvas.getContext('2d');
+            this.cockpitTexture = new THREE.CanvasTexture(this.cockpitCanvas);
+
+            const monitorFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(0.06, 0.42, 0.56),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+            );
+            monitorFrame.position.set(0.75, -0.25, -0.46);
+            monitorFrame.rotation.y = -0.45;
+            monitorFrame.rotation.z = 0.22;
+
+            const screenMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.52, 0.38),
+                new THREE.MeshBasicMaterial({ map: this.cockpitTexture })
+            );
+            screenMesh.rotation.y = -Math.PI / 2;
+            screenMesh.position.x = -0.032;
+            monitorFrame.add(screenMesh);
+            this.cabinGroup.add(monitorFrame);
+
+            // Player Eye / VR Rig inside the Cabin Seat
+            // Facing +X (down the boom)
+            this.playerRig.position.set(-0.12, -0.15, 0);
+            this.playerRig.rotation.y = -Math.PI / 2; // Local -Z (Three.js camera forward) points toward +X
+            this.playerRig.add(this.camera);
+            this.cabinGroup.add(this.playerRig);
+        }
+
+        createJoystickMesh() {
+            const stickGroup = new THREE.Group();
+            const boot = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.04, 0.06, 0.04, 12),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a })
+            );
+            const shaft = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8 })
+            );
+            shaft.position.y = 0.07;
+            const grip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.045, 0.08, 0.055),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b })
+            );
+            grip.position.y = 0.14;
+            const triggerBtn = new THREE.Mesh(
+                new THREE.SphereGeometry(0.014, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+            );
+            triggerBtn.position.set(0, 0.17, -0.025);
+            stickGroup.add(boot, shaft, grip, triggerBtn);
+            return stickGroup;
+        }
+
+        updateCockpitDisplay() {
+            const ctx = this.cockpitCtx;
+            const w = this.cockpitCanvas.width;
+            const h = this.cockpitCanvas.height;
+
+            // Dark rugged terminal background
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, w, h);
+
+            // Header bar
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(0, 0, w, 44);
+            ctx.fillStyle = '#090d16';
+            ctx.font = 'bold 22px monospace';
+            ctx.fillText('LIEBHERR-VR LOAD MOMENT LMI', 16, 30);
+
+            // Load Moment Bar
+            const loadMass = this.state.attachedPayload ? this.state.attachedPayload.mass : 0.4;
+            const momentRatio = Math.min(1, (loadMass * this.state.trolleyPos) / 160);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(16, 60, w - 32, 26);
+            ctx.fillStyle = momentRatio > 0.8 ? '#ef4444' : momentRatio > 0.55 ? '#f59e0b' : '#10b981';
+            ctx.fillRect(16, 60, (w - 32) * momentRatio, 26);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 16px monospace';
+            ctx.fillText(`LOAD MOMENT: ${Math.round(momentRatio * 100)}% (${loadMass.toFixed(1)}t @ ${this.state.trolleyPos.toFixed(1)}m)`, 24, 78);
+
+            // Telemetry Grid
+            const deg = ((this.state.boomAngle * 180 / Math.PI) % 360 + 360) % 360;
+            const hookAlt = Math.max(0, this.towerHeight - this.state.cableLength - 1.5);
+            const swingDeg = Math.hypot(this.state.swingRadialAngle, this.state.swingTangentialAngle) * (180 / Math.PI);
+
+            ctx.font = 'bold 20px monospace';
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText(`SLEW ANGLE : ${deg.toFixed(1)}°`, 20, 128);
+            ctx.fillText(`TROLLEY RAD: ${this.state.trolleyPos.toFixed(1)} m`, 20, 160);
+            ctx.fillText(`HOOK HEIGHT: ${hookAlt.toFixed(1)} m`, 20, 192);
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText(`BOOM FLEX  : ${(Math.abs(this.state.boomTipDeflectY) * 100).toFixed(1)} cm`, 20, 228);
+            ctx.fillText(`LOAD SWING : ${swingDeg.toFixed(1)}°`, 20, 260);
+            ctx.fillText(`WIND SPEED : ${(this.state.windSpeed * 1.94).toFixed(0)} kts`, 20, 292);
+
+            // Status Footer
+            const mission = this.missions[this.state.currentMissionIdx];
+            ctx.fillStyle = this.state.attachedPayload ? '#10b981' : '#f59e0b';
+            ctx.fillRect(16, 314, w - 32, 52);
+            ctx.fillStyle = '#090d16';
+            ctx.font = 'bold 18px monospace';
+            const statusText = this.state.attachedPayload
+                ? `CARGO LOCKED -> DELIVER TO TARGET`
+                : `JOB ${this.state.currentMissionIdx + 1}: HOOK ${mission ? mission.label : 'COMPLETE'}`;
+            ctx.fillText(statusText, 26, 346);
+
+            this.cockpitTexture.needsUpdate = true;
+        }
+
+        // ---------------------------------------------------------------------
+        // MISSIONS, PAYLOADS & TARGET ZONES
+        // ---------------------------------------------------------------------
+        setupMissions() {
+            this.missions = [
+                {
+                    label: 'STEEL I-BEAM BUNDLE',
+                    title: 'Steel I-Beam Bundle → East Tower Rooftop',
+                    desc: 'Pick up the steel girders from the flatbed truck and set them gently on the East Tower deck.',
+                    pickupPos: new THREE.Vector3(24, 1.8, 18),
+                    targetPos: new THREE.Vector3(32, 26.5, -18),
+                    mass: 2.4,
+                    type: 'beams'
+                },
+                {
+                    label: 'PRECAST CONCRETE WALL',
+                    title: 'Precast Concrete Panel → NW High-Rise',
+                    desc: 'Hoist the heavy concrete wall slab from the south yard up to the 38m North-West Tower.',
+                    pickupPos: new THREE.Vector3(12, 1.2, 32),
+                    targetPos: new THREE.Vector3(-26, 38.5, -28),
+                    mass: 3.6,
+                    type: 'concrete'
+                },
+                {
+                    label: 'HVAC ROOFTOP CHILLER',
+                    title: 'Industrial HVAC Unit → East Tower Pad',
+                    desc: 'Precision lift! Place the delicate HVAC unit onto the East Tower mechanical pad with minimal swing.',
+                    pickupPos: new THREE.Vector3(-14, 1.2, 34),
+                    targetPos: new THREE.Vector3(28, 26.5, -14),
+                    mass: 2.8,
+                    type: 'hvac'
+                },
+                {
+                    label: 'PALLETIZED REBAR COILS',
+                    title: 'Rebar Supply Pallet → SW Mezzanine',
+                    desc: 'Final shift lift: swing across the site and land the rebar pallet on the South-West Mezzanine.',
+                    pickupPos: new THREE.Vector3(34, 1.2, 6),
+                    targetPos: new THREE.Vector3(-34, 16.5, 22),
+                    mass: 1.9,
+                    type: 'pallet'
+                }
+            ];
+
+            this.loadMission(0);
+        }
+
+        loadMission(idx) {
+            // Clear existing payload & target zone meshes
+            this.payloads.forEach(p => this.scene.remove(p.mesh));
+            this.targetZones.forEach(t => this.scene.remove(t.mesh));
+            this.payloads = [];
+            this.targetZones = [];
+            this.state.attachedPayload = null;
+            this.state.hoverTimer = 0;
+
+            if (idx >= this.missions.length) {
+                idx = 0;
+                this.showToast('ALL SHIFTS COMPLETED!', 'Starting overtime rotation — keep building!', '#10b981');
+            }
+
+            this.state.currentMissionIdx = idx;
+            const m = this.missions[idx];
+
+            // Update UI
+            document.getElementById('mission-badge').textContent = `JOB ${idx + 1} / ${this.missions.length}`;
+            document.getElementById('mission-title').textContent = m.title;
+            document.getElementById('mission-desc').textContent = m.desc;
+
+            // Create Payload Mesh
+            const payloadMesh = this.createPayloadMesh(m.type);
+            payloadMesh.position.copy(m.pickupPos);
+            this.scene.add(payloadMesh);
+
+            const payloadObj = {
+                mesh: payloadMesh,
+                homePos: m.pickupPos.clone(),
+                mass: m.mass,
+                height: 1.4
+            };
+            this.payloads.push(payloadObj);
+
+            // Create Glowing Holographic Target Drop Zone
+            const targetGroup = new THREE.Group();
+            targetGroup.position.copy(m.targetPos);
+
+            const ringGeo = new THREE.RingGeometry(1.8, 2.5, 32);
+            ringGeo.rotateX(-Math.PI / 2);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0x10b981,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.y = 0.08;
+
+            const beaconCylinder = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.3, 2.3, 4.5, 24, 1, true),
+                new THREE.MeshBasicMaterial({
+                    color: 0x10b981,
+                    transparent: true,
+                    opacity: 0.16,
+                    side: THREE.DoubleSide
+                })
+            );
+            beaconCylinder.position.y = 2.25;
+
+            targetGroup.add(ring, beaconCylinder);
+            this.scene.add(targetGroup);
+            this.targetZones.push({ mesh: targetGroup, pos: m.targetPos.clone(), ring });
+        }
+
+        createPayloadMesh(type) {
+            const group = new THREE.Group();
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5, metalness: 0.6 });
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 });
+            const hvacMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.4 });
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 });
+
+            if (type === 'beams') {
+                for (let i = -1; i <= 1; i++) {
+                    const beam = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 0.35), steelMat);
+                    beam.position.set(0, 0.25, i * 0.55);
+                    beam.castShadow = true;
+                    group.add(beam);
+                }
+            } else if (type === 'concrete') {
+                const slab = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, 0.6), concreteMat);
+                slab.position.y = 0.9;
+                slab.castShadow = true;
+                group.add(slab);
+            } else if (type === 'hvac') {
+                const unit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.0), hvacMat);
+                unit.position.y = 0.75;
+                unit.castShadow = true;
+                group.add(unit);
+            } else {
+                const pallet = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.25, 2.2), woodMat);
+                pallet.position.y = 0.12;
+                const cargo = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.8), steelMat);
+                cargo.position.y = 0.8;
+                cargo.castShadow = true;
+                group.add(pallet, cargo);
+            }
+
+            // Rigging Lift Eye on Top
+            const eye = new THREE.Mesh(
+                new THREE.TorusGeometry(0.25, 0.05, 8, 16),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 })
+            );
+            eye.position.y = 1.45;
+            group.add(eye);
+
+            return group;
+        }
+
+        // ---------------------------------------------------------------------
+        // WEBXR SETUP & CONTROLLERS
+        // ---------------------------------------------------------------------
+        setupWebXR() {
+            const vrBtn = document.getElementById('btn-enter-vr');
+            const vrBtnText = document.getElementById('vr-btn-text');
+
+            if ('xr' in navigator) {
+                navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
+                    if (supported) {
+                        vrBtnText.textContent = 'ENTER WEBXR VR';
+                        vrBtn.addEventListener('click', () => this.toggleVRSession());
+                    } else {
+                        vrBtnText.textContent = 'VR HEADSET NOT DETECTED (DESKTOP MODE)';
+                        vrBtn.classList.replace('from-amber-500', 'from-slate-700');
+                        vrBtn.classList.replace('to-orange-600', 'to-slate-600');
+                        vrBtn.classList.replace('text-slate-950', 'text-slate-300');
+                    }
+                });
+            } else {
+                vrBtnText.textContent = 'WEBXR UNAVAILABLE (DESKTOP MODE)';
+            }
+
+            // Build Virtual XR Controller Models inside the Cabin
+            const buildControllerVisual = (colorHex) => {
+                const group = new THREE.Group();
+                const grip = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.02, 0.025, 0.12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b })
+                );
+                grip.rotation.x = Math.PI / 3;
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.035, 0.008, 8, 20),
+                    new THREE.MeshBasicMaterial({ color: colorHex })
+                );
+                ring.position.set(0, 0.02, -0.05);
+                group.add(grip, ring);
+                return group;
+            };
+
+            this.controller1 = this.renderer.xr.getController(0);
+            this.controller1.add(buildControllerVisual(0xf59e0b));
+            this.controller1.addEventListener('selectstart', () => { this.state.latchPressed = true; });
+            this.controller1.addEventListener('selectend', () => { this.state.latchPressed = false; });
+            this.playerRig.add(this.controller1);
+
+            this.controller2 = this.renderer.xr.getController(1);
+            this.controller2.add(buildControllerVisual(0x38bdf8));
+            this.controller2.addEventListener('selectstart', () => { this.state.latchPressed = true; });
+            this.controller2.addEventListener('selectend', () => { this.state.latchPressed = false; });
+            this.playerRig.add(this.controller2);
+
+            this.renderer.xr.addEventListener('sessionstart', () => {
+                document.getElementById('ui-overlay').classList.add('hidden');
+                this.audio.init();
+            });
+
+            this.renderer.xr.addEventListener('sessionend', () => {
+                document.getElementById('ui-overlay').classList.remove('hidden');
+                this.xrSession = null;
+            });
+        }
+
+        async toggleVRSession() {
+            if (!this.xrSession) {
+                try {
+                    const session = await navigator.xr.requestSession('immersive-vr', {
+                        optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+                    });
+                    this.xrSession = session;
+                    await this.renderer.xr.setSession(session);
+                } catch (e) {
+                    this.showToast('WebXR Launch Notice', 'Could not start VR headset session. Use Desktop controls.', '#f59e0b');
+                }
+            } else {
+                await this.xrSession.end();
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // DESKTOP KEYBOARD, MOUSE & TOUCH CONTROLS
+        // ---------------------------------------------------------------------
+        setupInputListeners() {
+            window.addEventListener('keydown', (e) => {
+                this.keys[e.code] = true;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    this.handleManualLatchToggle();
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                this.keys[e.code] = false;
+            });
+
+            // Mouse Look inside Cabin
+            const dom = this.renderer.domElement;
+            dom.addEventListener('mousedown', (e) => {
+                this.state.isDragging = true;
+                this.state.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mouseup', () => {
+                this.state.isDragging = false;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!this.state.isDragging) return;
+                const dx = e.clientX - this.state.prevMouse.x;
+                const dy = e.clientY - this.state.prevMouse.y;
+                this.state.prevMouse = { x: e.clientX, y: e.clientY };
+
+                this.state.lookYaw -= dx * 0.004;
+                this.state.lookPitch = Math.max(-1.25, Math.min(0.65, this.state.lookPitch - dy * 0.004));
+            });
+
+            // UI Buttons
+            document.getElementById('btn-audio').addEventListener('click', () => {
+                const on = this.audio.toggle();
+                document.getElementById('audio-icon').textContent = on ? '🔊' : '🔇';
+                document.getElementById('audio-label').textContent = on ? 'Audio On' : 'Enable Audio';
+            });
+
+            document.getElementById('btn-wind').addEventListener('click', () => {
+                this.state.windMode = (this.state.windMode + 1) % 3;
+                const labels = ['🌬️ Wind: Calm', '🌬️ Wind: Normal', '⛈️ Wind: Strong Gusts'];
+                document.getElementById('btn-wind').textContent = labels[this.state.windMode];
+            });
+
+            document.getElementById('btn-camera').addEventListener('click', () => {
+                this.state.camMode = (this.state.camMode + 1) % 3;
+                const labels = ['🎥 Cam: Cabin Seat', '🎥 Cam: Hook View', '🎥 Cam: Site Overview'];
+                document.getElementById('btn-camera').textContent = labels[this.state.camMode];
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                this.loadMission(this.state.currentMissionIdx);
+                this.showToast('LOAD RESET', 'Payload returned to pickup staging area.', '#38bdf8');
+            });
+
+            // Mobile Virtual Touch Pads
+            this.setupTouchPad('touch-left-pad', 'touch-left-knob', (nx, ny) => {
+                this.touchLeftX = nx;
+                this.touchLeftY = ny;
+            });
+            this.setupTouchPad('touch-right-pad', 'touch-right-knob', (nx, ny) => {
+                this.touchRightY = ny;
+            });
+            document.getElementById('touch-latch-btn').addEventListener('click', () => {
+                this.handleManualLatchToggle();
+            });
+
+            // Window Resize
+            window.addEventListener('resize', () => {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        setupTouchPad(padId, knobId, onMove) {
+            const pad = document.getElementById(padId);
+            const knob = document.getElementById(knobId);
+            if (!pad || !knob) return;
+
+            const handleTouch = (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = pad.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = rect.width / 2 - 16;
+                let dx = touch.clientX - cx;
+                let dy = touch.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                knob.style.transform = `translate(${dx}px, ${dy}px)`;
+                onMove(dx / maxR, -dy / maxR);
+            };
+
+            const resetTouch = () => {
+                knob.style.transform = `translate(0px, 0px)`;
+                onMove(0, 0);
+            };
+
+            pad.addEventListener('touchstart', handleTouch, { passive: false });
+            pad.addEventListener('touchmove', handleTouch, { passive: false });
+            pad.addEventListener('touchend', resetTouch);
+        }
+
+        pollInputs() {
+            let slew = 0;
+            let trolley = 0;
+            let hoist = 0;
+
+            // 1. Keyboard Input
+            if (this.keys['KeyA'] || this.keys['ArrowLeft']) slew += 1;   // Rotate boom left (CCW)
+            if (this.keys['KeyD'] || this.keys['ArrowRight']) slew -= 1;  // Rotate boom right (CW)
+            if (this.keys['KeyW'] || this.keys['ArrowUp']) trolley += 1;  // Trolley out
+            if (this.keys['KeyS'] || this.keys['ArrowDown']) trolley -= 1;// Trolley in
+            if (this.keys['KeyR'] || this.keys['KeyE']) hoist -= 1;       // Hoist up (shorten cable)
+            if (this.keys['KeyF'] || this.keys['KeyQ']) hoist += 1;       // Hoist down (lengthen cable)
+
+            // 2. Touch Virtual Joysticks
+            if (this.touchLeftX) slew -= this.touchLeftX;
+            if (this.touchLeftY) trolley += this.touchLeftY;
+            if (this.touchRightY) hoist -= this.touchRightY;
+
+            // 3. WebXR Gamepad Thumbsticks
+            const session = this.renderer.xr.getSession();
+            if (session && session.inputSources) {
+                for (const source of session.inputSources) {
+                    if (!source.gamepad) continue;
+                    const axes = source.gamepad.axes;
+                    // Standard XR Thumbstick mapping: axes[2] = X, axes[3] = Y
+                    const stickX = Math.abs(axes[2] || 0) > 0.12 ? axes[2] : 0;
+                    const stickY = Math.abs(axes[3] || 0) > 0.12 ? axes[3] : 0;
+
+                    if (source.handedness === 'left') {
+                        // Left joystick X-axis rotates boom, Left joystick Y-axis moves trolley in/out
+                        slew -= stickX;
+                        trolley -= stickY; // Pushing stick forward (negative Y) moves trolley out
+                    } else if (source.handedness === 'right') {
+                        // Right joystick Y-axis lowers or raises the load
+                        hoist += stickY;   // Pushing forward lowers, pulling back raises
+                    }
+
+                    // Trigger button (buttons[0]) for manual latch/release
+                    if (source.gamepad.buttons[0] && source.gamepad.buttons[0].pressed) {
+                        if (!this.prevXRTrigger) {
+                            this.handleManualLatchToggle();
+                        }
+                        this.prevXRTrigger = true;
+                    } else {
+                        this.prevXRTrigger = false;
+                    }
+                }
+            }
+
+            this.state.inputSlew = THREE.MathUtils.clamp(slew, -1, 1);
+            this.state.inputTrolley = THREE.MathUtils.clamp(trolley, -1, 1);
+            this.state.inputHoist = THREE.MathUtils.clamp(hoist, -1, 1);
+        }
+
+        // ---------------------------------------------------------------------
+        // PHYSICS SIMULATION: BOOM FLEX + 3D SPHERICAL PENDULUM LOAD SWING
+        // ---------------------------------------------------------------------
+        stepPhysics(dt) {
+            const s = this.state;
+            if (dt <= 0) return; // Prevent division by zero (NaN) on initial frame
+            dt = Math.min(dt, 0.05); // Clamp dt for numerical stability
+
+            // 1. Dynamic Wind Gust Simulation
+            s.windGustPhase += dt * (s.windMode === 2 ? 1.8 : 0.7);
+            const baseWind = [2.0, 6.8, 15.5][s.windMode];
+            const gust = Math.sin(s.windGustPhase) * 2.5 + Math.cos(s.windGustPhase * 2.3) * 1.4;
+            s.windSpeed = Math.max(0.5, baseWind + gust);
+            s.windAngle = 0.85 + Math.sin(s.windGustPhase * 0.25) * 0.35;
+
+            const windVecX = Math.cos(s.windAngle) * s.windSpeed;
+            const windVecZ = Math.sin(s.windAngle) * s.windSpeed;
+
+            // 2. Crane Actuators (Smooth motor acceleration & braking)
+            const maxSlewVel = 0.36; // rad/s (~20 deg/s)
+            const targetSlewVel = s.inputSlew * maxSlewVel;
+            const prevSlewVel = s.boomAngularVel;
+            s.boomAngularVel = THREE.MathUtils.lerp(s.boomAngularVel, targetSlewVel, dt * 3.2);
+            const angularAccel = (s.boomAngularVel - prevSlewVel) / dt;
+            s.boomAngle += s.boomAngularVel * dt;
+
+            const maxTrolleyVel = 6.5; // m/s
+            const targetTrolleyVel = s.inputTrolley * maxTrolleyVel;
+            const prevTrolleyVel = s.trolleyVel;
+            s.trolleyVel = THREE.MathUtils.lerp(s.trolleyVel, targetTrolleyVel, dt * 4.0);
+            const trolleyAccel = (s.trolleyVel - prevTrolleyVel) / dt;
+            s.trolleyPos = THREE.MathUtils.clamp(s.trolleyPos + s.trolleyVel * dt, 7.0, 52.0);
+
+            const maxHoistVel = 7.0; // m/s
+            const targetHoistVel = s.inputHoist * maxHoistVel;
+            s.cableVel = THREE.MathUtils.lerp(s.cableVel, targetHoistVel, dt * 4.5);
+            s.cableLength = THREE.MathUtils.clamp(s.cableLength + s.cableVel * dt, 2.5, 55.5);
+
+            // 3. Boom Elastic Flex Simulation (Spring-Damper Cantilever Beam)
+            // Bending moment increases with trolley distance and attached load mass
+            const payloadMass = s.attachedPayload ? s.attachedPayload.mass : 0.35;
+            const momentArm = s.trolleyPos / this.boomLength;
+            const targetStaticSag = -(0.08 + payloadMass * momentArm * 0.24); // Downward sag in meters
+
+            // Vertical bounce oscillation (triggered by hoist braking or trolley movement)
+            const vertStiffness = 28.0;
+            const vertDamping = 3.6;
+            const vertForce = (targetStaticSag - s.boomTipDeflectY) * vertStiffness - s.boomTipVelY * vertDamping - (s.cableVel * 0.08);
+            s.boomTipVelY += vertForce * dt;
+            s.boomTipDeflectY += s.boomTipVelY * dt;
+
+            // Lateral flex oscillation (triggered by slewing angular acceleration + crosswind)
+            const boomDirX = Math.cos(s.boomAngle);
+            const boomDirZ = -Math.sin(s.boomAngle);
+            const crossWind = -windVecX * boomDirZ + windVecZ * boomDirX;
+
+            const latStiffness = 22.0;
+            const latDamping = 3.2;
+            const latForce = (-s.boomTipDeflectZ) * latStiffness - s.boomTipVelZ * latDamping - (angularAccel * 1.4) + (crossWind * 0.025);
+            s.boomTipVelZ += latForce * dt;
+            s.boomTipDeflectZ += s.boomTipVelZ * dt;
+
+            // 4. 3D Spherical Pendulum Load Swing Simulation
+            // Radial (in/out along boom) and Tangential (left/right perpendicular to boom)
+            const g = 9.81;
+            const L = Math.max(2.0, s.cableLength);
+            const omegaSq = g / L; // Shorter cable = faster natural pendulum frequency!
+
+            // Inertial accelerations at the trolley pivot point:
+            // - Radial acceleration = trolleyAccel - centrifugal acceleration (r * omega^2)
+            const centrifugalAccel = s.trolleyPos * (s.boomAngularVel * s.boomAngularVel);
+            const pivotAccelRadial = trolleyAccel - centrifugalAccel;
+
+            // - Tangential acceleration = r * alpha + Coriolis (2 * v_trolley * omega)
+            const pivotAccelTangential = s.trolleyPos * angularAccel + 2 * s.trolleyVel * s.boomAngularVel;
+
+            // Wind drag acceleration on suspended load
+            const alongWind = windVecX * boomDirX + windVecZ * boomDirZ;
+            const windAccelRadial = (alongWind * Math.abs(alongWind)) * 0.008 / payloadMass;
+            const windAccelTangential = (crossWind * Math.abs(crossWind)) * 0.008 / payloadMass;
+
+            // Damping increases slightly when lowering/raising cable (Coriolis damping)
+            const pendulumDamping = 0.24 + (s.cableVel > 0 ? 0.08 : 0);
+
+            const radialAngularAccel = -omegaSq * Math.sin(s.swingRadialAngle)
+                - (pivotAccelRadial / L) * Math.cos(s.swingRadialAngle)
+                + (windAccelRadial / L)
+                - pendulumDamping * s.swingRadialVel;
+
+            const tangentialAngularAccel = -omegaSq * Math.sin(s.swingTangentialAngle)
+                - (pivotAccelTangential / L) * Math.cos(s.swingTangentialAngle)
+                + (windAccelTangential / L)
+                - pendulumDamping * s.swingTangentialVel;
+
+            s.swingRadialVel += radialAngularAccel * dt;
+            s.swingRadialAngle = THREE.MathUtils.clamp(s.swingRadialAngle + s.swingRadialVel * dt, -0.65, 0.65);
+
+            s.swingTangentialVel += tangentialAngularAccel * dt;
+            s.swingTangentialAngle = THREE.MathUtils.clamp(s.swingTangentialAngle + s.swingTangentialVel * dt, -0.65, 0.65);
+
+            // 5. Apply Visual Transforms to Crane, Boom Segments, Trolley & Hook
+            this.slewingGroup.rotation.y = s.boomAngle;
+
+            // Animate cabin control joysticks matching player input
+            if (this.leftStickMesh) {
+                this.leftStickMesh.rotation.z = s.inputSlew * 0.35;
+                this.leftStickMesh.rotation.x = s.inputTrolley * 0.35;
+            }
+            if (this.rightStickMesh) {
+                this.rightStickMesh.rotation.x = s.inputHoist * 0.35;
+            }
+
+            // Deform Boom Segments quadratically (cantilever beam curve: delta(x) = deltaTip * (x/L)^2)
+            const segLen = this.boomLength / this.numBoomSegments;
+            for (let i = 0; i < this.numBoomSegments; i++) {
+                const ratio = (i * segLen) / this.boomLength;
+                const nextRatio = ((i + 1) * segLen) / this.boomLength;
+                const y0 = s.boomTipDeflectY * (ratio * ratio);
+                const y1 = s.boomTipDeflectY * (nextRatio * nextRatio);
+                const z0 = s.boomTipDeflectZ * (ratio * ratio);
+                const z1 = s.boomTipDeflectZ * (nextRatio * nextRatio);
+
+                const seg = this.boomSegments[i];
+                seg.position.y = 1.2 + y0;
+                seg.position.z = z0;
+                seg.rotation.z = Math.atan2(y1 - y0, segLen);
+                seg.rotation.y = -Math.atan2(z1 - z0, segLen);
+            }
+
+            // Update Pendant Suspension Cables to follow deflected boom
+            this.pendantLines.forEach(({ line, attachDist, apexPeak }) => {
+                const r = attachDist / this.boomLength;
+                const defY = s.boomTipDeflectY * r * r;
+                const defZ = s.boomTipDeflectZ * r * r;
+                const positions = line.geometry.attributes.position.array;
+                positions[0] = apexPeak.x;
+                positions[1] = apexPeak.y;
+                positions[2] = apexPeak.z;
+                positions[3] = attachDist;
+                positions[4] = 2.8 + defY;
+                positions[5] = defZ;
+                line.geometry.attributes.position.needsUpdate = true;
+            });
+
+            // Position Trolley along curved boom
+            const tRatio = s.trolleyPos / this.boomLength;
+            const trolleyLocalY = 1.05 + s.boomTipDeflectY * tRatio * tRatio;
+            const trolleyLocalZ = s.boomTipDeflectZ * tRatio * tRatio;
+            this.trolleyGroup.position.set(s.trolleyPos, trolleyLocalY, trolleyLocalZ);
+
+            // Compute World Position of Trolley Pivot
+            this.slewingGroup.updateMatrixWorld();
+            const trolleyWorldPos = new THREE.Vector3();
+            this.trolleyGroup.getWorldPosition(trolleyWorldPos);
+
+            // Compute World Position of Hook Block using Spherical Pendulum Angles
+            const localSwingX = L * Math.sin(s.swingRadialAngle);
+            const localSwingZ = L * Math.sin(s.swingTangentialAngle);
+            const localSwingY = -L * Math.cos(s.swingRadialAngle) * Math.cos(s.swingTangentialAngle);
+
+            const hookOffsetWorld = new THREE.Vector3(localSwingX, localSwingY, localSwingZ);
+            hookOffsetWorld.applyAxisAngle(new THREE.Vector3(0, 1, 0), s.boomAngle);
+
+            const hookWorldPos = trolleyWorldPos.clone().add(hookOffsetWorld);
+
+            // Ground collision floor clamp for hook
+            const minHookY = s.attachedPayload ? 2.4 : 1.2;
+            if (hookWorldPos.y < minHookY) {
+                hookWorldPos.y = minHookY;
+            }
+
+            this.hookBlockGroup.position.copy(hookWorldPos);
+            this.hookBlockGroup.rotation.set(
+                -s.swingTangentialAngle * Math.cos(s.boomAngle) - s.swingRadialAngle * Math.sin(s.boomAngle),
+                s.boomAngle,
+                s.swingRadialAngle * Math.cos(s.boomAngle) - s.swingTangentialAngle * Math.sin(s.boomAngle)
+            );
+
+            // Update Hoist Cable Mesh between Trolley and Hook Block
+            const cableVec = new THREE.Vector3().subVectors(hookWorldPos, trolleyWorldPos);
+            const actualCableLen = cableVec.length();
+            this.hoistCableMesh.position.copy(trolleyWorldPos);
+            this.hoistCableMesh.scale.set(1, actualCableLen, 1);
+            this.hoistCableMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), cableVec.normalize());
+
+            // Move Attached Payload with Hook
+            if (s.attachedPayload) {
+                const p = s.attachedPayload;
+                p.mesh.position.copy(hookWorldPos).add(new THREE.Vector3(0, -1.55, 0));
+                p.mesh.rotation.copy(this.hookBlockGroup.rotation);
+            }
+
+            // Update Audio Synthesis
+            this.audio.update(s.boomAngularVel, s.trolleyVel, s.cableVel, s.windSpeed);
+        }
+
+        // ---------------------------------------------------------------------
+        // GAMEPLAY: PROXIMITY LATCHING & TARGET DELIVERY CHECKS
+        // ---------------------------------------------------------------------
+        updateGameplay(dt) {
+            const s = this.state;
+            s.elapsedTime += dt;
+
+            const hookTipPos = this.hookBlockGroup.position.clone().add(new THREE.Vector3(0, -1.1, 0));
+
+            // Animate Wind Socks & Dust Particles
+            this.windFlags.forEach(sock => {
+                sock.rotation.y = -s.windAngle + Math.PI / 2;
+                sock.rotation.x = Math.sin(s.windGustPhase * 3) * 0.12;
+            });
+
+            if (this.dustParticles) {
+                const posArr = this.dustParticles.geometry.attributes.position.array;
+                const wx = Math.cos(s.windAngle) * s.windSpeed * dt * 0.6;
+                const wz = Math.sin(s.windAngle) * s.windSpeed * dt * 0.6;
+                for (let i = 0; i < posArr.length; i += 3) {
+                    posArr[i] += wx;
+                    posArr[i + 2] += wz;
+                    if (posArr[i] > 70) posArr[i] = -70;
+                    if (posArr[i] < -70) posArr[i] = 70;
+                    if (posArr[i + 2] > 70) posArr[i + 2] = -70;
+                    if (posArr[i + 2] < -70) posArr[i + 2] = 70;
+                }
+                this.dustParticles.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // Case A: Looking to Pick Up Payload
+            if (!s.attachedPayload && this.payloads.length > 0) {
+                const payload = this.payloads[0];
+                const dist = hookTipPos.distanceTo(payload.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0)));
+
+                if (dist < 2.2) {
+                    this.hookBeacon.material.color.setHex(0x10b981);
+                    this.hookBeacon.scale.setScalar(1.25 + Math.sin(s.elapsedTime * 10) * 0.12);
+                    s.hoverTimer += dt;
+
+                    // Auto-latch after 0.8s steady hover OR immediate on trigger/spacebar
+                    if (s.hoverTimer > 0.8) {
+                        this.attachPayload(payload);
+                    }
+                } else {
+                    this.hookBeacon.material.color.setHex(0xf59e0b);
+                    this.hookBeacon.scale.setScalar(1.0);
+                    s.hoverTimer = 0;
+                }
+            }
+
+            // Case B: Carrying Payload -> Check Target Drop Zone
+            if (s.attachedPayload && this.targetZones.length > 0) {
+                const target = this.targetZones[0];
+                target.ring.rotation.z += dt * 1.2;
+
+                const payloadBottom = s.attachedPayload.mesh.position;
+                const horizDist = Math.hypot(payloadBottom.x - target.pos.x, payloadBottom.z - target.pos.z);
+                const vertDist = Math.abs(payloadBottom.y - target.pos.y);
+
+                if (horizDist < 2.6 && vertDist < 1.8) {
+                    this.hookBeacon.material.color.setHex(0x38bdf8);
+                    s.hoverTimer += dt;
+
+                    if (s.hoverTimer > 0.75) {
+                        this.completeDelivery(target);
+                    }
+                } else {
+                    this.hookBeacon.material.color.setHex(0x10b981);
+                    s.hoverTimer = 0;
+                }
+            }
+        }
+
+        handleManualLatchToggle() {
+            const s = this.state;
+            const hookTipPos = this.hookBlockGroup.position.clone().add(new THREE.Vector3(0, -1.1, 0));
+
+            if (!s.attachedPayload && this.payloads.length > 0) {
+                const payload = this.payloads[0];
+                const dist = hookTipPos.distanceTo(payload.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0)));
+                if (dist < 3.2) {
+                    this.attachPayload(payload);
+                } else {
+                    this.showToast('OUT OF REACH', 'Lower the hook closer to the cargo rigging eye.', '#f59e0b');
+                }
+            } else if (s.attachedPayload && this.targetZones.length > 0) {
+                const target = this.targetZones[0];
+                const payloadBottom = s.attachedPayload.mesh.position;
+                const horizDist = Math.hypot(payloadBottom.x - target.pos.x, payloadBottom.z - target.pos.z);
+                const vertDist = Math.abs(payloadBottom.y - target.pos.y);
+                if (horizDist < 3.4 && vertDist < 2.5) {
+                    this.completeDelivery(target);
+                } else {
+                    this.showToast('NOT OVER TARGET', 'Position cargo inside the green target zone before releasing.', '#ef4444');
+                }
+            }
+        }
+
+        attachPayload(payload) {
+            this.state.attachedPayload = payload;
+            this.state.hoverTimer = 0;
+            this.audio.playLatchSound(true);
+            this.showToast('PAYLOAD LATCHED!', 'Hoist up clear of obstacles and slew toward the green target.', '#10b981');
+        }
+
+        completeDelivery(target) {
+            const swingDeg = Math.hypot(this.state.swingRadialAngle, this.state.swingTangentialAngle) * (180 / Math.PI);
+            const precisionBonus = Math.max(100, Math.round(500 - swingDeg * 25));
+            this.state.score += precisionBonus;
+
+            // Snap payload neatly onto target rooftop
+            const delivered = this.state.attachedPayload;
+            delivered.mesh.position.copy(target.pos);
+            delivered.mesh.rotation.set(0, this.state.boomAngle, 0);
+
+            this.state.attachedPayload = null;
+            this.state.hoverTimer = 0;
+            this.audio.playSuccessChime();
+
+            // Leave delivered cargo visible on the building!
+            this.payloads = [];
+
+            this.showToast(`DELIVERY COMPLETE! +${precisionBonus} PTS`, `Swing stability rating: ${Math.max(0, Math.round(100 - swingDeg * 5))}%`, '#10b981');
+
+            setTimeout(() => {
+                this.loadMission(this.state.currentMissionIdx + 1);
+            }, 1800);
+        }
+
+        showToast(title, sub, borderHex = '#f59e0b') {
+            const container = document.getElementById('toast-container');
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-title').style.color = borderHex;
+            document.getElementById('toast-sub').textContent = sub;
+            box.style.borderColor = borderHex;
+
+            container.classList.remove('opacity-0', 'scale-95');
+            container.classList.add('opacity-100', 'scale-100');
+
+            clearTimeout(this.toastTimeout);
+            this.toastTimeout = setTimeout(() => {
+                container.classList.remove('opacity-100', 'scale-100');
+                container.classList.add('opacity-0', 'scale-95');
+            }, 3000);
+        }
+
+        // ---------------------------------------------------------------------
+        // CAMERA MODES & HUD UPDATES
+        // ---------------------------------------------------------------------
+        updateCameraDesktop() {
+            if (this.renderer.xr.isPresenting) return; // WebXR controls camera directly
+
+            if (this.state.camMode === 0) {
+                // Inside Operator Cabin Seat
+                if (this.camera.parent !== this.playerRig) {
+                    this.playerRig.add(this.camera);
+                    this.camera.position.set(0, 0, 0);
+                }
+                this.camera.rotation.order = 'YXZ';
+                this.camera.rotation.y = this.state.lookYaw;
+                this.camera.rotation.x = this.state.lookPitch;
+            } else if (this.state.camMode === 1) {
+                // Trolley / Hook Downward Camera
+                if (this.camera.parent !== this.scene) {
+                    this.scene.add(this.camera);
+                }
+                const trolleyPos = new THREE.Vector3();
+                this.trolleyGroup.getWorldPosition(trolleyPos);
+                this.camera.position.copy(trolleyPos).add(new THREE.Vector3(0, -0.8, 0));
+                this.camera.lookAt(this.hookBlockGroup.position);
+            } else {
+                // Site Overview External Camera
+                if (this.camera.parent !== this.scene) {
+                    this.scene.add(this.camera);
+                }
+                const angle = this.state.boomAngle + Math.PI * 0.65 + this.state.lookYaw;
+                this.camera.position.set(Math.cos(angle) * 72, 68, -Math.sin(angle) * 72);
+                this.camera.lookAt(new THREE.Vector3(0, 32, 0));
+            }
+        }
+
+        updateHUD() {
+            const s = this.state;
+            const deg = ((s.boomAngle * 180 / Math.PI) % 360 + 360) % 360;
+            const hookAlt = Math.max(0, this.towerHeight - s.cableLength - 1.5);
+            const swingDeg = Math.hypot(s.swingRadialAngle, s.swingTangentialAngle) * (180 / Math.PI);
+
+            document.getElementById('hud-angle').textContent = `${deg.toFixed(1)}°`;
+            document.getElementById('hud-trolley').textContent = `${s.trolleyPos.toFixed(1)}m`;
+            document.getElementById('hud-hook').textContent = `${hookAlt.toFixed(1)}m`;
+            document.getElementById('hud-wind').textContent = `${Math.round(s.windSpeed * 1.94)} kt`;
+            document.getElementById('hud-flex').textContent = `${Math.abs(s.boomTipDeflectY).toFixed(2)}m`;
+            document.getElementById('hud-score').textContent = s.score;
+            document.getElementById('hud-swing').textContent = `${swingDeg.toFixed(1)}°`;
+
+            const mins = String(Math.floor(s.elapsedTime / 60)).padStart(2, '0');
+            const secs = String(Math.floor(s.elapsedTime % 60)).padStart(2, '0');
+            document.getElementById('hud-timer').textContent = `${mins}:${secs}`;
+
+            // Update Diegetic Cabin Monitor ~15 fps to save GPU bandwidth
+            this.hudFrameCounter = (this.hudFrameCounter || 0) + 1;
+            if (this.hudFrameCounter % 4 === 0) {
+                this.updateCockpitDisplay();
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // MAIN ANIMATION LOOP
+        // ---------------------------------------------------------------------
+        render() {
+            const dt = this.clock.getDelta();
+
+            this.pollInputs();
+            this.stepPhysics(dt);
+            this.updateGameplay(dt);
+            this.updateCameraDesktop();
+            this.updateHUD();
+
+            this.renderer.render(this.scene, this.camera);
+        }
+    }
+
+    // Initialize Simulator on Window Load
+    window.addEventListener('load', () => {
+        window.craneSim = new TowerCraneSimulator();
+    });
+    </script>
+</body>
+</html>
