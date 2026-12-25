@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Web-Runner XR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0e1a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(11, 14, 26, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .glow-btn-vr {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .glow-btn-vr:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(239, 68, 68, 0.7);
+    }
+    .glow-btn-vr:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .glow-btn-desktop {
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .glow-btn-desktop:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 28px rgba(59, 130, 246, 0.65);
+    }
+    .crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 12px;
+      height: 12px;
+      margin: -6px 0 0 -6px;
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 20;
+      transition: border-color 0.1s ease, transform 0.1s ease;
+    }
+    .crosshair.hit {
+      border-color: #38bdf8;
+      transform: scale(1.45);
+      box-shadow: 0 0 10px #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <!-- Landing Overlay -->
+  <div id="overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/60 via-slate-900/50 to-slate-950/80">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-xl w-full text-white shadow-2xl">
+      <div class="text-center mb-6">
+        <span class="inline-block px-3 py-1 mb-3 text-xs font-semibold tracking-widest uppercase rounded-full bg-red-500/20 text-red-400 border border-red-500/30">
+          Oculus Quest 1 &bull; WebXR
+        </span>
+        <h1 class="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-sky-200 to-red-400 bg-clip-text text-transparent">
+          WEB-RUNNER XR
+        </h1>
+        <p class="mt-2 text-slate-300 text-sm sm:text-base">
+          Swing through towering dusk-lit canyons with trigger-based pendulum physics.
+        </p>
+      </div>
+
+      <!-- Controls Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 text-xs sm:text-sm">
+        <div class="rounded-2xl p-4 bg-white/5 border border-white/10">
+          <h2 class="font-bold text-red-400 mb-2 uppercase tracking-wider text-xs">Oculus Quest 1</h2>
+          <ul class="space-y-1.5 text-slate-200">
+            <li><span class="font-semibold text-white">Hold Trigger:</span> Shoot &amp; attach web</li>
+            <li><span class="font-semibold text-white">Release Trigger:</span> Let go &amp; launch</li>
+            <li><span class="font-semibold text-white">Both Triggers:</span> Dual slingshot</li>
+            <li><span class="font-semibold text-white">A / X / Stick:</span> Jump / Upward boost</li>
+          </ul>
+        </div>
+        <div class="rounded-2xl p-4 bg-white/5 border border-white/10">
+          <h2 class="font-bold text-sky-400 mb-2 uppercase tracking-wider text-xs">Desktop Preview</h2>
+          <ul class="space-y-1.5 text-slate-200">
+            <li><span class="font-semibold text-white">Mouse:</span> Aim (click to lock)</li>
+            <li><span class="font-semibold text-white">Hold LMB / RMB:</span> Left / Right web</li>
+            <li><span class="font-semibold text-white">WASD:</span> Air / Ground move</li>
+            <li><span class="font-semibold text-white">Space:</span> Jump / Upward boost</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="vr-btn" class="glow-btn-vr flex-1 py-3.5 px-6 rounded-2xl font-bold text-white text-base tracking-wide cursor-pointer">
+          ENTER VR
+        </button>
+        <button id="desktop-btn" class="glow-btn-desktop flex-1 py-3.5 px-6 rounded-2xl font-bold text-white text-base tracking-wide cursor-pointer">
+          PLAY ON DESKTOP
+        </button>
+      </div>
+      <p id="xr-status" class="mt-3 text-center text-xs text-slate-400"></p>
+    </div>
+  </div>
+
+  <!-- Minimal Desktop HUD -->
+  <div id="hud" class="hidden fixed top-4 left-4 right-4 z-20 pointer-events-none flex items-start justify-between">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 text-white text-xs sm:text-sm">
+      <div class="flex items-center gap-4">
+        <div>
+          <span class="text-slate-400 uppercase tracking-wider text-[10px] block">Speed</span>
+          <span id="hud-speed" class="font-mono font-bold text-lg text-sky-300">0.0</span> <span class="text-slate-400 text-xs">m/s</span>
+        </div>
+        <div class="h-7 w-px bg-white/15"></div>
+        <div>
+          <span class="text-slate-400 uppercase tracking-wider text-[10px] block">Altitude</span>
+          <span id="hud-alt" class="font-mono font-bold text-lg text-white">0</span> <span class="text-slate-400 text-xs">m</span>
+        </div>
+        <div class="h-7 w-px bg-white/15"></div>
+        <div class="flex items-center gap-2">
+          <span id="hud-web-l" class="px-2 py-0.5 rounded-md bg-white/10 text-slate-400 font-semibold text-xs">L</span>
+          <span id="hud-web-r" class="px-2 py-0.5 rounded-md bg-white/10 text-slate-400 font-semibold text-xs">R</span>
+        </div>
+      </div>
+    </div>
+    <button id="exit-btn" class="pointer-events-auto glass-panel rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition cursor-pointer">
+      ESC / Menu
+    </button>
+  </div>
+
+  <div id="crosshair" class="crosshair hidden"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. SCENE, CAMERA, RENDERER & LIGHTING (Optimized for Quest 1)
+      // ============================================================
+      const scene = new THREE.Scene();
+      const skyColor = new THREE.Color(0x161936);
+      scene.background = skyColor;
+      scene.fog = new THREE.FogExp2(0x1d1b38, 0.0042);
+
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 600);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      document.body.appendChild(renderer.domElement);
+
+      // Player rig moves through the city; camera and VR controllers are children
+      const playerRig = new THREE.Group();
+      playerRig.position.set(0, 18, 0);
+      playerRig.add(camera);
+      scene.add(playerRig);
+
+      // Simple dusk lighting (low cost for Quest 1)
+      const hemiLight = new THREE.HemisphereLight(0xffb4a2, 0x1a1e3c, 0.9);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xff8c69, 1.15);
+      sunLight.position.set(120, 140, -180);
+      scene.add(sunLight);
+
+      // Sunset glow horizon sphere
+      const sunDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(70, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff7b54, fog: false, transparent: true, opacity: 0.85 })
+      );
+      sunDisc.position.set(0, 85, -420);
+      scene.add(sunDisc);
+
+      // ============================================================
+      // 2. PROCEDURAL WINDOW TEXTURE & CITY GENERATION
+      // ============================================================
+      function createWindowTexture(tintHex, density) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        // Base building facade
+        ctx.fillStyle = tintHex;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Window grid
+        const cols = 8;
+        const rows = 20;
+        const padX = 3;
+        const padY = 4;
+        const cellW = canvas.width / cols;
+        const cellH = canvas.height / rows;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const rand = Math.random();
+            if (rand < density) {
+              // Warm or cool lit office windows
+              const palette = ['#ffe8a3', '#ffd166', '#9ae6ff', '#c4f1ff', '#ffbfa3'];
+              ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+            } else {
+              ctx.fillStyle = 'rgba(10, 14, 28, 0.72)';
+            }
+            ctx.fillRect(
+              c * cellW + padX,
+              r * cellH + padY,
+              cellW - padX * 2,
+              cellH - padY * 2
+            );
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const buildingMaterials = [
+        new THREE.MeshLambertMaterial({ map: createWindowTexture('#1b2238', 0.42), emissive: 0x111524 }),
+        new THREE.MeshLambertMaterial({ map: createWindowTexture('#241f35', 0.36), emissive: 0x161022 }),
+        new THREE.MeshLambertMaterial({ map: createWindowTexture('#192836', 0.46), emissive: 0x0d1822 }),
+        new THREE.MeshLambertMaterial({ map: createWindowTexture('#262833', 0.32), emissive: 0x10121a })
+      ];
+
+      const roofMat = new THREE.MeshLambertMaterial({ color: 0x151824 });
+      const buildings = []; // Raycast targets
+
+      // Ground street plane
+      const groundGeo = new THREE.PlaneGeometry(1400, 1400);
+      const groundMat = new THREE.MeshLambertMaterial({ color: 0x0e101c });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      // Subtle glowing street grid lines
+      const gridHelper = new THREE.GridHelper(1200, 48, 0x3b82f6, 0x1e293b);
+      gridHelper.position.y = 0.05;
+      scene.add(gridHelper);
+
+      // Build towering city canyon blocks
+      const blockSize = 26;
+      const roadWidth = 22;
+      const step = blockSize + roadWidth;
+      const gridHalf = 6; // 13x13 grid
+
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const neonGeo = new THREE.BoxGeometry(1, 0.7, 1);
+      const neonMats = [
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e }),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      ];
+
+      for (let gx = -gridHalf; gx <= gridHalf; gx++) {
+        for (let gz = -gridHalf; gz <= gridHalf; gz++) {
+          // Leave central avenue open so player starts flying smoothly down a canyon
+          if (gx === 0 && gz >= -1 && gz <= 1) continue;
+
+          const x = gx * step;
+          const z = gz * step;
+          const w = blockSize * (0.78 + Math.random() * 0.22);
+          const d = blockSize * (0.78 + Math.random() * 0.22);
+          const distFromCenter = Math.hypot(gx, gz);
+          const h = 45 + Math.random() * 95 + (distFromCenter < 3 ? 25 : 0);
+
+          const mat = buildingMaterials[Math.floor(Math.random() * buildingMaterials.length)];
+          const building = new THREE.Mesh(boxGeo, mat);
+          building.scale.set(w, h, d);
+          building.position.set(x, h * 0.5, z);
+          scene.add(building);
+          buildings.push(building);
+
+          // Occasional neon rooftop trim for dusk vibe & depth cues
+          if (Math.random() < 0.55) {
+            const trim = new THREE.Mesh(
+              neonGeo,
+              neonMats[Math.floor(Math.random() * neonMats.length)]
+            );
+            trim.scale.set(w + 0.4, 1, d + 0.4);
+            trim.position.set(x, h + 0.35, z);
+            scene.add(trim);
+          }
+
+          // Rooftop cap
+          const cap = new THREE.Mesh(boxGeo, roofMat);
+          cap.scale.set(w * 0.6, 3.5, d * 0.6);
+          cap.position.set(x, h + 1.75, z);
+          scene.add(cap);
+        }
+      }
+
+      // ============================================================
+      // 3. SPEED WIND PARTICLES
+      // ============================================================
+      const particleCount = 120;
+      const particleGeo = new THREE.BufferGeometry();
+      const particlePositions = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount; i++) {
+        particlePositions[i * 3] = (Math.random() - 0.5) * 40;
+        particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 24;
+        particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 40;
+      }
+      particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+      const particleMat = new THREE.PointsMaterial({
+        color: 0xe0f2fe,
+        size: 0.25,
+        transparent: true,
+        opacity: 0.45
+      });
+      const windParticles = new THREE.Points(particleGeo, particleMat);
+      scene.add(windParticles);
+
+      // ============================================================
+      // 4. WEB-SHOOTER CONTROLLERS & DYNAMIC WEB LINES
+      // ============================================================
+      const MAX_WEB_RANGE = 135;
+      const webMaterial = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      const webCylinderGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
+      webCylinderGeo.translate(0, 0.5, 0);
+      webCylinderGeo.rotateX(Math.PI / 2);
+
+      const reticleGeo = new THREE.RingGeometry(0.32, 0.48, 16);
+      const reticleMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+        depthTest: false
+      });
+
+      function createHandState(index) {
+        const controller = renderer.xr.getController(index);
+        playerRig.add(controller);
+
+        // Stylized web-shooter gauntlet
+        const gauntletGroup = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.08, 0.2),
+          new THREE.MeshLambertMaterial({ color: 0x1e293b })
+        );
+        body.position.set(0, -0.02, 0.05);
+        gauntletGroup.add(body);
+
+        const nozzle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.022, 0.03, 0.08, 8),
+          new THREE.MeshBasicMaterial({ color: index === 0 ? 0x38bdf8 : 0xf43f5e })
+        );
+        nozzle.rotation.x = Math.PI / 2;
+        nozzle.position.set(0, 0, -0.06);
+        gauntletGroup.add(nozzle);
+
+        // Subtle laser aiming beam
+        const beamGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, -0.08),
+          new THREE.Vector3(0, 0, -18)
+        ]);
+        const beamMat = new THREE.LineBasicMaterial({
+          color: index === 0 ? 0x38bdf8 : 0xf43f5e,
+          transparent: true,
+          opacity: 0.4
+        });
+        const beam = new THREE.Line(beamGeo, beamMat);
+        gauntletGroup.add(beam);
+
+        controller.add(gauntletGroup);
+
+        // Web cylinder mesh in world space
+        const webMesh = new THREE.Mesh(webCylinderGeo, webMaterial);
+        webMesh.visible = false;
+        scene.add(webMesh);
+
+        // Aim reticle in world space
+        const reticle = new THREE.Mesh(reticleGeo, reticleMat);
+        reticle.visible = false;
+        scene.add(reticle);
+
+        return {
+          index,
+          controller,
+          webMesh,
+          reticle,
+          active: false,
+          triggerHeld: false,
+          anchor: new THREE.Vector3(),
+          restLength: 0,
+          inputSource: null
+        };
+      }
+
+      const hands = [createHandState(0), createHandState(1)];
+
+      // Shared raycasting helpers
+      const raycaster = new THREE.Raycaster();
+      raycaster.far = MAX_WEB_RANGE;
+      const tempMatrix = new THREE.Matrix4();
+      const tempOrigin = new THREE.Vector3();
+      const tempDir = new THREE.Vector3();
+      const tempHandPos = new THREE.Vector3();
+      const tempVec = new THREE.Vector3();
+
+      function getAimRay(hand, outOrigin, outDir) {
+        if (renderer.xr.isPresenting) {
+          tempMatrix.identity().extractRotation(hand.controller.matrixWorld);
+          outOrigin.setFromMatrixPosition(hand.controller.matrixWorld);
+          outDir.set(0, 0, -1).applyMatrix4(tempMatrix).normalize();
+        } else {
+          camera.getWorldPosition(outOrigin);
+          camera.getWorldDirection(outDir);
+        }
+      }
+
+      function attachWeb(hand) {
+        if (hand.active) return;
+        getAimRay(hand, tempOrigin, tempDir);
+        raycaster.set(tempOrigin, tempDir);
+        const hits = raycaster.intersectObjects(buildings, false);
+
+        if (hits.length > 0) {
+          hand.active = true;
+          hand.anchor.copy(hits[0].point);
+          hand.restLength = Math.max(4, playerRig.position.distanceTo(hand.anchor) * 0.96);
+          hand.webMesh.visible = true;
+
+          // Subtle haptic pulse on Quest 1 controller
+          if (hand.inputSource && hand.inputSource.gamepad && hand.inputSource.gamepad.hapticActuators) {
+            const actuator = hand.inputSource.gamepad.hapticActuators[0];
+            if (actuator && actuator.pulse) actuator.pulse(0.6, 55);
+          }
+        }
+      }
+
+      function detachWeb(hand) {
+        if (!hand.active) return;
+        hand.active = false;
+        hand.webMesh.visible = false;
+      }
+
+      // Hook WebXR selectstart / selectend events (Quest 1 Trigger)
+      hands.forEach((hand) => {
+        hand.controller.addEventListener('connected', (e) => {
+          hand.inputSource = e.data;
+        });
+        hand.controller.addEventListener('disconnected', () => {
+          hand.inputSource = null;
+          detachWeb(hand);
+        });
+        hand.controller.addEventListener('selectstart', () => {
+          hand.triggerHeld = true;
+          attachWeb(hand);
+        });
+        hand.controller.addEventListener('selectend', () => {
+          hand.triggerHeld = false;
+          detachWeb(hand);
+        });
+      });
+
+      // ============================================================
+      // 5. PLAYER PHYSICS STATE
+      // ============================================================
+      const velocity = new THREE.Vector3(0, 4, -14); // Gentle opening forward glide
+      const GRAVITY = -18.5;
+      const AIR_DRAG = 0.996;
+      const PLAYER_RADIUS = 1.6;
+      let onGround = false;
+      let boostCooldown = 0;
+
+      function triggerJumpBoost() {
+        if (boostCooldown > 0) return;
+        velocity.y = Math.max(velocity.y + 11, 14);
+        boostCooldown = 0.45;
+      }
+
+      // ============================================================
+      // 6. DESKTOP FALLBACK CONTROLS
+      // ============================================================
+      let desktopActive = false;
+      const keys = {};
+      let yaw = 0;
+      let pitch = 0;
+
+      const overlay = document.getElementById('overlay');
+      const hud = document.getElementById('hud');
+      const crosshair = document.getElementById('crosshair');
+      const vrBtn = document.getElementById('vr-btn');
+      const desktopBtn = document.getElementById('desktop-btn');
+      const exitBtn = document.getElementById('exit-btn');
+      const xrStatus = document.getElementById('xr-status');
+      const hudSpeed = document.getElementById('hud-speed');
+      const hudAlt = document.getElementById('hud-alt');
+      const hudWebL = document.getElementById('hud-web-l');
+      const hudWebR = document.getElementById('hud-web-r');
+
+      function updateDesktopCamera() {
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space' && desktopActive) {
+          e.preventDefault();
+          triggerJumpBoost();
+        }
+        if (e.code === 'Escape' && desktopActive) {
+          document.exitPointerLock?.();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!desktopActive || renderer.xr.isPresenting) return;
+        if (document.pointerLockElement === renderer.domElement) {
+          yaw -= e.movementX * 0.0024;
+          pitch = Math.max(-Math.PI * 0.47, Math.min(Math.PI * 0.47, pitch - e.movementY * 0.0024));
+          updateDesktopCamera();
+        }
+      });
+
+      renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      renderer.domElement.addEventListener('mousedown', (e) => {
+        if (!desktopActive || renderer.xr.isPresenting) return;
+        if (document.pointerLockElement !== renderer.domElement) {
+          renderer.domElement.requestPointerLock?.();
+        }
+        if (e.button === 0) {
+          hands[0].triggerHeld = true;
+          attachWeb(hands[0]);
+        } else if (e.button === 2) {
+          hands[1].triggerHeld = true;
+          attachWeb(hands[1]);
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (renderer.xr.isPresenting) return;
+        if (e.button === 0) {
+          hands[0].triggerHeld = false;
+          detachWeb(hands[0]);
+        } else if (e.button === 2) {
+          hands[1].triggerHeld = false;
+          detachWeb(hands[1]);
+        }
+      });
+
+      desktopBtn.addEventListener('click', () => {
+        desktopActive = true;
+        overlay.classList.add('hidden');
+        hud.classList.remove('hidden');
+        crosshair.classList.remove('hidden');
+        renderer.domElement.requestPointerLock?.();
+      });
+
+      exitBtn.addEventListener('click', () => {
+        desktopActive = false;
+        hands.forEach(detachWeb);
+        document.exitPointerLock?.();
+        hud.classList.add('hidden');
+        crosshair.classList.add('hidden');
+        overlay.classList.remove('hidden');
+      });
+
+      // ============================================================
+      // 7. WEBXR SESSION SETUP (OCULUS QUEST 1)
+      // ============================================================
+      if ('xr' in navigator) {
+        navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
+          if (!supported) {
+            vrBtn.disabled = true;
+            xrStatus.textContent = 'WebXR VR not detected on this device. Use Desktop Preview.';
+          } else {
+            xrStatus.textContent = 'WebXR VR ready for Oculus Quest 1.';
+          }
+        }).catch(() => {
+          vrBtn.disabled = true;
+          xrStatus.textContent = 'Unable to query WebXR support.';
+        });
+      } else {
+        vrBtn.disabled = true;
+        xrStatus.textContent = 'WebXR not available in this browser. Use Desktop Preview.';
+      }
+
+      vrBtn.addEventListener('click', async () => {
+        if (!('xr' in navigator)) return;
+        try {
+          const session = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor']
+          });
+          session.addEventListener('end', () => {
+            hands.forEach(detachWeb);
+            overlay.classList.remove('hidden');
+          });
+          await renderer.xr.setSession(session);
+          overlay.classList.add('hidden');
+          hud.classList.add('hidden');
+          crosshair.classList.add('hidden');
+        } catch (err) {
+          xrStatus.textContent = 'Failed to start VR session: ' + err.message;
+        }
+      });
+
+      // ============================================================
+      // 8. MAIN SIMULATION & RENDER LOOP
+      // ============================================================
+      let prevTime = performance.now();
+
+      function updateXRInputs(dt) {
+        if (!renderer.xr.isPresenting) return;
+        const session = renderer.xr.getSession();
+        if (!session) return;
+
+        for (const source of session.inputSources) {
+          if (!source.gamepad) continue;
+          const handIndex = source.handedness === 'left' ? 0 : (source.handedness === 'right' ? 1 : -1);
+          if (handIndex < 0) continue;
+          const hand = hands[handIndex];
+          hand.inputSource = source;
+
+          // Poll trigger continuously so webs never get stuck
+          const triggerPressed = Boolean(source.gamepad.buttons[0] && source.gamepad.buttons[0].pressed);
+          if (triggerPressed && !hand.active) {
+            attachWeb(hand);
+          } else if (!triggerPressed && hand.active) {
+            detachWeb(hand);
+          }
+
+          // A/X button (buttons[4]) or thumbstick click (buttons[3]) for Jump/Boost
+          const btnA = source.gamepad.buttons[4] && source.gamepad.buttons[4].pressed;
+          const btnStick = source.gamepad.buttons[3] && source.gamepad.buttons[3].pressed;
+          if (btnA || btnStick) {
+            triggerJumpBoost();
+          }
+        }
+      }
+
+      function updatePhysics(dt) {
+        boostCooldown = Math.max(0, boostCooldown - dt);
+
+        // Gravity
+        velocity.y += GRAVITY * dt;
+
+        // Desktop WASD movement
+        if (desktopActive && !renderer.xr.isPresenting) {
+          const forward = new THREE.Vector3();
+          camera.getWorldDirection(forward);
+          forward.y = 0;
+          forward.normalize();
+          const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+          const accel = onGround ? 42 : 16;
+
+          if (keys['KeyW']) velocity.addScaledVector(forward, accel * dt);
+          if (keys['KeyS']) velocity.addScaledVector(forward, -accel * dt);
+          if (keys['KeyD']) velocity.addScaledVector(right, accel * dt);
+          if (keys['KeyA']) velocity.addScaledVector(right, -accel * dt);
+        }
+
+        // Pendulum / Reel-in constraints for active webs
+        let activeCount = 0;
+        for (const hand of hands) {
+          if (!hand.active) continue;
+          activeCount++;
+
+          const toAnchor = tempVec.subVectors(hand.anchor, playerRig.position);
+          const dist = toAnchor.length();
+          if (dist < 0.001) continue;
+
+          const dirToAnchor = toAnchor.multiplyScalar(1 / dist);
+
+          // Actively shorten the strand to pull the player in and build momentum
+          const reelSpeed = 16.0;
+          hand.restLength = Math.max(2.5, hand.restLength - reelSpeed * dt);
+
+          // Continuous pull force toward the building anchor
+          const pullAccel = 26.0;
+          velocity.addScaledVector(dirToAnchor, pullAccel * dt);
+
+          if (dist > hand.restLength) {
+            const stretch = dist - hand.restLength;
+            // Pull back toward the shortening sphere
+            playerRig.position.addScaledVector(dirToAnchor, Math.min(stretch, 1.5));
+
+            // Remove outward radial velocity & add slingshot tension
+            const vDot = velocity.dot(dirToAnchor);
+            if (vDot < 0) {
+              velocity.addScaledVector(dirToAnchor, -vDot * 1.04);
+            }
+            velocity.addScaledVector(dirToAnchor, stretch * 3.0 * dt);
+
+            // Heroic forward swing boost while reeling in
+            const speed = velocity.length();
+            if (speed > 2 && speed < 58) {
+              velocity.multiplyScalar(1 + 0.18 * dt);
+            }
+          }
+        }
+
+        // Apply slight air drag
+        velocity.multiplyScalar(Math.pow(AIR_DRAG, dt * 60));
+
+        // Clamp max speed for comfort in VR
+        if (velocity.length() > 60) {
+          velocity.setLength(60);
+        }
+
+        // Integrate position
+        playerRig.position.addScaledVector(velocity, dt);
+
+        // Ground collision
+        const minHeight = renderer.xr.isPresenting ? 0.2 : 2.2;
+        if (playerRig.position.y < minHeight) {
+          playerRig.position.y = minHeight;
+          if (velocity.y < 0) velocity.y = 0;
+          velocity.x *= 0.92;
+          velocity.z *= 0.92;
+          onGround = true;
+        } else {
+          onGround = false;
+        }
+
+        // Simple boundary wrap so player stays inside the glowing city
+        const maxBound = (gridHalf - 0.5) * step;
+        if (Math.abs(playerRig.position.x) > maxBound) {
+          playerRig.position.x = Math.sign(playerRig.position.x) * maxBound;
+          velocity.x *= -0.5;
+        }
+        if (Math.abs(playerRig.position.z) > maxBound) {
+          playerRig.position.z = Math.sign(playerRig.position.z) * maxBound;
+          velocity.z *= -0.5;
+        }
+
+        // Update dynamic web cylinders & reticles
+        let anyDesktopHit = false;
+        for (const hand of hands) {
+          // Aim reticle
+          getAimRay(hand, tempOrigin, tempDir);
+          raycaster.set(tempOrigin, tempDir);
+          const hits = raycaster.intersectObjects(buildings, false);
+          if (hits.length > 0) {
+            anyDesktopHit = true;
+            if (renderer.xr.isPresenting) {
+              hand.reticle.visible = true;
+              hand.reticle.position.copy(hits[0].point).addScaledVector(hits[0].face.normal, 0.15);
+              hand.reticle.lookAt(tempOrigin);
+            } else {
+              hand.reticle.visible = false;
+            }
+          } else {
+            hand.reticle.visible = false;
+          }
+
+          // Active web mesh
+          if (hand.active) {
+            if (renderer.xr.isPresenting) {
+              hand.controller.getWorldPosition(tempHandPos);
+            } else {
+              camera.getWorldPosition(tempHandPos);
+              const offset = new THREE.Vector3(hand.index === 0 ? -0.35 : 0.35, -0.25, -0.4);
+              offset.applyQuaternion(camera.quaternion);
+              tempHandPos.add(offset);
+            }
+            const length = tempHandPos.distanceTo(hand.anchor);
+            hand.webMesh.position.copy(tempHandPos);
+            hand.webMesh.lookAt(hand.anchor);
+            hand.webMesh.scale.set(1, 1, length);
+          }
+        }
+
+        if (desktopActive && !renderer.xr.isPresenting) {
+          crosshair.classList.toggle('hit', anyDesktopHit);
+        }
+      }
+
+      function updateParticles(dt) {
+        const positions = windParticles.geometry.attributes.position.array;
+        const px = playerRig.position.x;
+        const py = playerRig.position.y;
+        const pz = playerRig.position.z;
+
+        for (let i = 0; i < particleCount; i++) {
+          const i3 = i * 3;
+          let dx = positions[i3] - px;
+          let dy = positions[i3 + 1] - py;
+          let dz = positions[i3 + 2] - pz;
+
+          if (dx > 20) positions[i3] -= 40;
+          if (dx < -20) positions[i3] += 40;
+          if (dy > 12) positions[i3 + 1] -= 24;
+          if (dy < -12) positions[i3 + 1] += 24;
+          if (dz > 20) positions[i3 + 2] -= 40;
+          if (dz < -20) positions[i3 + 2] += 40;
+        }
+        windParticles.geometry.attributes.position.needsUpdate = true;
+        particleMat.opacity = Math.min(0.75, velocity.length() / 35);
+      }
+
+      function updateHUD() {
+        if (!desktopActive || renderer.xr.isPresenting) return;
+        hudSpeed.textContent = velocity.length().toFixed(1);
+        hudAlt.textContent = Math.max(0, Math.round(playerRig.position.y));
+        hudWebL.className = hands[0].active
+          ? 'px-2 py-0.5 rounded-md bg-sky-500 text-white font-bold text-xs shadow'
+          : 'px-2 py-0.5 rounded-md bg-white/10 text-slate-400 font-semibold text-xs';
+        hudWebR.className = hands[1].active
+          ? 'px-2 py-0.5 rounded-md bg-rose-500 text-white font-bold text-xs shadow'
+          : 'px-2 py-0.5 rounded-md bg-white/10 text-slate-400 font-semibold text-xs';
+      }
+
+      function renderLoop() {
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+
+        updateXRInputs(dt);
+        if (renderer.xr.isPresenting || desktopActive) {
+          updatePhysics(dt);
+        }
+        updateParticles(dt);
+        updateHUD();
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        renderer.setAnimationLoop(renderLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
